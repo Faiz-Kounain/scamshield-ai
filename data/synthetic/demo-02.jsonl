@@ -1,0 +1,10 @@
+{"source_id":"syn-001","batch_id":"demo-02","event_at":"2026-01-01T08:00:00Z","text":"Pay a deposit to unlock your interview."}
+{"source_id":"syn-002","batch_id":"demo-02","event_at":"2026-01-02T08:00:00Z","text":"Send the code [CODE] to stop an account freeze."}
+{"source_id":"syn-009","batch_id":"demo-02","event_at":"2026-01-09T08:00:00Z","text":" "}
+{"source_id":"syn-010","batch_id":"demo-02","event_at":"2026-01-10T08:00:00Z","text":"PAY  a deposit to unlock your interview."}
+{"source_id":"syn-011","batch_id":"demo-02","event_at":"2026-01-11T08:00:00Z","text":"Send the code [CODE] to stop an account freeze."}
+{"source_id":"syn-012","batch_id":"demo-02","event_at":"2026-01-12T08:00:00Z","text":"Pay a fee to collect your lottery prize."}
+{"source_id":"syn-013","batch_id":"demo-02","event_at":"2026-01-13T08:00:00Z","text":"Urgent account review requested."}
+{"source_id":"syn-014","batch_id":"demo-02","event_at":"2026-01-14T08:00:00Z","text":"Please verify a new invoice before payment."}
+{"source_id":"syn-015","batch_id":"demo-02","event_at":"2026-01-15T08:00:00Z","text":"Reply with your password to restore access."}
+{"source_id":"syn-016","batch_id":"demo-02","event_at":"2026-01-16T08:00:00Z","text":"Pay now or your service will be disconnected."}

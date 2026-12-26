@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+  background: #f5faf9;
+  color: #102f39;
+  font: 1.125rem/1.55 system-ui, sans-serif;
+}
+
+main {
+  max-width: 36rem;
+  margin: 12vh auto;
+  padding: 1.5rem;
+}
+
+h1 {
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+
+aside {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border-left: 0.3rem solid #087566;
+  background: white;
+}
+
+a {
+  color: #006358;
+  text-underline-offset: 0.2em;
+}

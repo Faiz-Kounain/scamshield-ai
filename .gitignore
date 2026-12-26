@@ -221,3 +221,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local runtime, secrets and private data
+.venv*/
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+*.db
+*.db-*
+private/
+holdout*/
+evaluation/**/*.json*
+evaluation/**/*.csv
+evaluation/**/*.parquet
+data/evaluation/
+data/private/
+
+# Frontend and browser checks
+node_modules/
+*.tsbuildinfo
+playwright-report/
+test-results/
+coverage/
