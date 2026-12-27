@@ -1,15 +1,19 @@
+import re
+from collections.abc import Callable
+from contextlib import suppress
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     StringConstraints,
-    field_validator,
+    ValidationInfo,
     model_validator,
 )
 
+from .cues import CHECK, TEMPLATES, UNCERTAINTY, CueId
 from .masking import mask_text
 
 MAX_BODY_BYTES = 32 * 1024
@@ -49,28 +53,98 @@ class Tactic(StrEnum):
 
 
 class SuspiciousCue(Contract):
-    id: str = Field(pattern=r"^[a-z][a-z_]{0,47}$")
+    model_config = ConfigDict(revalidate_instances="always")
+
+    id: CueId
     excerpt: Annotated[str, Field(max_length=120, min_length=1)]
     reason: ShortText
 
-    @field_validator("excerpt", mode="before")
-    @classmethod
-    def redact(cls, value: object) -> object:
-        return mask_text(value).strip() if isinstance(value, str) else value
+    @model_validator(mode="after")
+    def reviewed(self) -> Self:
+        template = TEMPLATES[self.id]
+        if self.excerpt != template.phrase or self.reason != template.reason:
+            raise ValueError("Unreviewed evidence")
+        return self
 
 
 class VerificationGuidance(Contract):
     verification_step: ShortText = Field(alias="verificationStep")
     uncertainty: ShortText
 
+    @model_validator(mode="after")
+    def reviewed_guidance(self) -> Self:
+        if self.uncertainty != UNCERTAINTY or self.verification_step not in {
+            CHECK,
+            *(template.action for template in TEMPLATES.values()),
+        }:
+            raise ValueError("Unreviewed guidance")
+        return self
+
+
+def _masked_message(request: AnalysisRequest) -> str:
+    # Withhold ambiguous email fragments even when a domain is incomplete.
+    return re.sub(r"\S*@\S*", "[EMAIL]", mask_text(request.text))
+
 
 class AnalysisResult(VerificationGuidance):
     band: RiskBand
     cues: tuple[SuspiciousCue, ...]
-    rules_version: Version = Field(alias="rulesVersion")
+    rules_version: Literal["contract-v1"] = Field(alias="rulesVersion")
 
     @model_validator(mode="after")
-    def require_evidence(self) -> Self:
+    def require_evidence(self, info: ValidationInfo) -> Self:
         if self.band == RiskBand.HIGH and not self.cues:
             raise ValueError("High concern requires evidence")
+        if type(info.context) is not AnalysisRequest:
+            raise ValueError("Original request required")
+        masked = " ".join(_masked_message(info.context).lower().split())
+        ids = {cue.id for cue in self.cues}
+        if len(ids) != len(self.cues):
+            raise ValueError("Duplicate evidence")
+        expected = TEMPLATES[self.cues[0].id].action if self.cues else CHECK
+        if self.verification_step != expected:
+            raise ValueError("Unrelated guidance")
+        for field in (
+            self.verification_step,
+            self.uncertainty,
+            *(cue.reason for cue in self.cues),
+        ):
+            if field.lower() == masked:
+                raise ValueError("Response would echo the submission")
+        remaining = masked
+        for cue in self.cues:
+            # Only cite entire reviewed phrases, never arbitrary spans or tokens.
+            pattern = rf"(?<!\S){re.escape(cue.excerpt)}(?=[.,!?;:]?(?:\s|$))"
+            remaining, found = re.subn(pattern, " ", remaining)
+            if not found:
+                raise ValueError("Unsupported evidence")
+        if self.cues and not re.search(r"\w", remaining):
+            raise ValueError("Evidence would echo the submission")
         return self
+
+
+def analyze_request(
+    request: AnalysisRequest,
+    classify: Callable[[str], tuple[RiskBand, tuple[CueId, ...]]],
+) -> AnalysisResult:
+    """Response boundary. The future detector supplies only a band and cue IDs."""
+    # Discard arbitrary detector errors and validation details before raising.
+    with suppress(Exception):
+        band, ids = classify(_masked_message(request))
+        cues = [
+            SuspiciousCue(
+                id=key, excerpt=TEMPLATES[key].phrase, reason=TEMPLATES[key].reason
+            )
+            for key in ids
+        ]
+        return AnalysisResult.model_validate(
+            {
+                "band": band,
+                "cues": cues,
+                "verificationStep": TEMPLATES[cues[0].id].action if cues else CHECK,
+                "uncertainty": UNCERTAINTY,
+                "rulesVersion": "contract-v1",
+            },
+            context=request,
+        )
+    raise ValueError("Analysis unavailable")

@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+MASKING_VERSION = "mask-v1"
+
 _QUERY = re.compile(
     r"(?i)((?:https?://|www\.)[^\s?#]+|\b[\w.-]+\.[a-z]{2,}(?:/[^\s?#]*)?)[?#]\S+"
 )
@@ -20,6 +22,9 @@ _CODE = re.compile(
 _PHONE = re.compile(
     r"(?<!\w)(?:\+?\d{1,3}[ .-]?)?\(\d{2,4}\)[ .-]?\d{3,4}[ .-]?\d{4}\b|(?<!\w)\+?(?:\d[ .()-]?){8,14}\d(?!\w)"
 )
+_MIXED_CODE = re.compile(
+    r"(?<![\w-])(?=[A-Za-z0-9]{4,12}\b)(?=[A-Za-z]*\d)[A-Za-z0-9]+(?![\w-])"
+)
 _DIGITS = re.compile(r"(?<!\w)\d{4,}(?!\w)")
 
 
@@ -30,4 +35,5 @@ def mask_text(text: str) -> str:
     text = _ACCOUNT.sub(r"\1[ACCOUNT]", text)
     text = _CODE.sub(r"\1[CODE]", text)
     text = _PHONE.sub("[PHONE]", text)
+    text = _MIXED_CODE.sub("[CODE]", text)
     return _DIGITS.sub("[CODE]", text)

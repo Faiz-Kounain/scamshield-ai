@@ -95,7 +95,9 @@ class Selection(Occurrences):
 
 
 class GoldSnapshot(SyntheticManifest):
-    schema_version: Literal["1"]
+    schema_version: Literal["2"]
+    classifier_mode: Literal["fixture"]
+    production_ready: Literal[False]
     rules_version: Version
     selections: tuple[Selection, ...]
 

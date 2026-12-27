@@ -1,6 +1,7 @@
 import pytest
 
-from scamshield.core.contracts import SuspiciousCue
+from scamshield.core.contracts import AnalysisRequest, RiskBand, analyze_request
+from scamshield.core.cues import CueId
 from scamshield.core.masking import mask_text
 from scamshield.pipeline.contracts import SyntheticRecord
 
@@ -41,8 +42,14 @@ def test_redaction(prefix, seed, token, caplog):
         },
         context={"batch_id": "demo-01"},
     )
-    cue = SuspiciousCue(id="example", excerpt=message, reason="Example")
-    assert record.text == cue.excerpt == expected
+
+    def inspect(masked):
+        assert masked == "Urgent " + expected
+        return RiskBand.VERIFY, (CueId.URGENT,)
+
+    cue = analyze_request(AnalysisRequest(text="Urgent " + message), inspect)
+    assert record.text == expected
+    assert cue.cues[0].excerpt == "urgent"
     assert seed not in record.model_dump_json() + cue.model_dump_json() + caplog.text
 
 

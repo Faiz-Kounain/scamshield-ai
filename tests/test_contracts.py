@@ -12,6 +12,7 @@ from scamshield.core.contracts import (
     AnalysisResult,
     RiskBand,
 )
+from scamshield.core.cues import CHECK, UNCERTAINTY
 from scamshield.pipeline.contracts import GoldSnapshot, Selection, SyntheticRecord
 
 ROW = {
@@ -86,9 +87,9 @@ def test_high_concern_requires_evidence():
         AnalysisResult(
             band="High concern",
             cues=[],
-            verificationStep="Check directly.",
-            uncertainty="Unknown sender.",
-            rulesVersion="v1",
+            verificationStep=CHECK,
+            uncertainty=UNCERTAINTY,
+            rulesVersion="contract-v1",
         )
 
 
@@ -109,7 +110,9 @@ def test_snapshot_coverage():
     snapshot = {
         "synthetic": True,
         "batches": ["demo-01"],
-        "schema_version": "1",
+        "schema_version": "2",
+        "classifier_mode": "fixture",
+        "production_ready": False,
         "rules_version": "v1",
         "selections": rows,
     }

@@ -1,15 +1,19 @@
 """Transactional synthetic ingestion with durable source and template identity."""
 
+import json
 import sqlite3
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
 from scamshield.core.contracts import RiskBand, Tactic
+from scamshield.core.cues import CueId
+from scamshield.core.masking import MASKING_VERSION
 
 from .bronze import Rejection, read_batch
-from .classification import Classifier, normalize
+from .classification import NORMALIZATION_VERSION, Classifier, normalize
 from .contracts import SyntheticRecord
+from .history import REBUILD
 
 
 @dataclass
@@ -29,11 +33,21 @@ class BatchCounts:
 
 
 def initialize(db: sqlite3.Connection) -> None:
+    columns = {row[1] for row in db.execute("PRAGMA table_info(batches)")}
+    existing = db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone()
+    if (
+        existing
+        and not {"checksum", "masking_version", "normalization_version"} <= columns
+    ):
+        raise ValueError("Missing batch metadata. " + REBUILD)
     db.executescript("""
         PRAGMA foreign_keys = ON;
         CREATE TABLE IF NOT EXISTS batches (
             batch_id TEXT PRIMARY KEY NOT NULL,
             ordinal INTEGER NOT NULL UNIQUE,
+            checksum BLOB NOT NULL CHECK(length(checksum)=32),
+            masking_version TEXT NOT NULL,
+            normalization_version TEXT NOT NULL,
             version TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS templates (
@@ -51,6 +65,7 @@ def initialize(db: sqlite3.Connection) -> None:
             is_new INTEGER NOT NULL CHECK(is_new IN (0,1)),
             band TEXT NOT NULL,
             tactic TEXT NOT NULL,
+            cue_ids TEXT NOT NULL,
             version TEXT NOT NULL,
             UNIQUE(batch_id, line)
         );
@@ -65,6 +80,15 @@ def initialize(db: sqlite3.Connection) -> None:
             PRIMARY KEY(batch_id, line)
         );
     """)
+
+
+def reviewed_ids(band: RiskBand, values: object) -> tuple[CueId, ...]:
+    if not isinstance(values, (list, tuple)):
+        raise TypeError("Invalid cue list")
+    ids = tuple(CueId(value) for value in values)
+    if len(set(ids)) != len(ids) or (band == RiskBand.HIGH and not ids):
+        raise ValueError("Invalid classification evidence")
+    return ids
 
 
 def accept(
@@ -91,6 +115,8 @@ def accept(
         return None
 
     result = classifier.classify(row.text)
+    band = RiskBand(result.band)
+    cues = reviewed_ids(band, result.cue_ids)
     template = db.execute(
         "SELECT template_id FROM templates WHERE fingerprint=?", (key,)
     ).fetchone()
@@ -106,8 +132,8 @@ def accept(
 
     db.execute(
         """
-        INSERT INTO records(source_id,batch_id,line,event_at,template_id,is_new,band,tactic,version)
-        VALUES (?,?,?,?,?,?,?,?,?)
+        INSERT INTO records(source_id,batch_id,line,event_at,template_id,is_new,band,tactic,cue_ids,version)
+        VALUES (?,?,?,?,?,?,?,?,?,?)
     """,
         (
             row.source_id,
@@ -116,8 +142,9 @@ def accept(
             timestamp,
             template_id,
             template is None,
-            RiskBand(result.band),
+            band,
             Tactic(result.tactic),
+            json.dumps(cues),
             classifier.version,
         ),
     )
@@ -133,26 +160,38 @@ def stored_totals(db: sqlite3.Connection, batch: str) -> tuple[int, int]:
 
 
 def ingest(
-    db: sqlite3.Connection, path: Path, batch: str, ordinal: int, classifier: Classifier
+    db: sqlite3.Connection,
+    path: Path,
+    batch: str,
+    ordinal: int,
+    classifier: Classifier,
+    checksum: bytes,
 ) -> BatchCounts:
     counts = BatchCounts()
     with db:
         db.execute("BEGIN IMMEDIATE")
+        metadata = (
+            batch,
+            ordinal,
+            checksum,
+            MASKING_VERSION,
+            NORMALIZATION_VERSION,
+            classifier.version,
+        )
         db.execute(
-            """
-            INSERT INTO batches VALUES (?,?,?) ON CONFLICT(batch_id) DO NOTHING
-        """,
-            (batch, ordinal, classifier.version),
+            """INSERT INTO batches(batch_id, ordinal, checksum, masking_version, normalization_version, version)
+               VALUES (?,?,?,?,?,?) ON CONFLICT(batch_id) DO NOTHING""",
+            metadata,
         )
         stored = db.execute(
-            "SELECT ordinal, version FROM batches WHERE batch_id=?", (batch,)
+            """SELECT batch_id, ordinal, checksum, masking_version, normalization_version, version
+               FROM batches WHERE batch_id=?""",
+            (batch,),
         ).fetchone()
-        if stored != (ordinal, classifier.version):
-            raise ValueError(
-                "Batch order or version changed. Rebuild in a fresh database."
-            )
+        if stored != metadata:
+            raise ValueError("Batch history or processing version changed. " + REBUILD)
         previous, previous_new = stored_totals(db, batch)
-        for line, item in enumerate(read_batch(path, batch), start=1):
+        for line, item in enumerate(read_batch(path, batch, checksum), start=1):
             counts.inputs += 1
             reason = (
                 item
@@ -217,6 +256,8 @@ def check_state(db: sqlite3.Connection, batches: tuple[str, ...], version: str) 
         (version,),
     ).fetchone():
         raise ValueError("Invalid first occurrence or classification version")
-    for band, tactic in db.execute("SELECT DISTINCT band,tactic FROM records"):
-        RiskBand(band)
+    for band, tactic, cues in db.execute(
+        "SELECT DISTINCT band,tactic,cue_ids FROM records"
+    ):
+        reviewed_ids(RiskBand(band), json.loads(cues))
         Tactic(tactic)

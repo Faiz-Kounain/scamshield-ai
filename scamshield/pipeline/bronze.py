@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from enum import StrEnum
+from hashlib import sha256
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -39,9 +40,13 @@ def rejection_code(error: ValidationError) -> Rejection:
     }.get(issue["loc"], Rejection.INVALID)
 
 
-def read_batch(path: Path, batch: str) -> Iterator[SyntheticRecord | Rejection]:
+def read_batch(
+    path: Path, batch: str, checksum: bytes
+) -> Iterator[SyntheticRecord | Rejection]:
+    digest = sha256()
     with path.open("rb") as stream:
         for line in stream:
+            digest.update(line)
             try:
                 item = SyntheticRecord.model_validate_json(
                     line, context={"batch_id": batch}
@@ -50,3 +55,5 @@ def read_batch(path: Path, batch: str) -> Iterator[SyntheticRecord | Rejection]:
                 yield rejection_code(exc)
             else:
                 yield item
+    if digest.digest() != checksum:
+        raise ValueError("Batch changed during ingestion. Rebuild in a fresh database.")

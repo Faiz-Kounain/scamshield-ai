@@ -60,7 +60,9 @@ def snapshot(
         )
     return GoldSnapshot(
         synthetic=True,
-        schema_version="1",
+        schema_version="2",
+        classifier_mode="fixture",
+        production_ready=False,
         rules_version=version,
         batches=batches,
         selections=selections,

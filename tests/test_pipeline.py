@@ -21,6 +21,7 @@ SECOND = BatchCounts(
 @pytest.fixture
 def paths(tmp_path):
     return {
+        "fixture": True,
         "input_dir": FIXTURES,
         "database": tmp_path / "silver.sqlite3",
         "output": tmp_path / "analytics.json",
@@ -53,7 +54,7 @@ def test_incremental_and_replay(paths):
 def test_clean_dashboard(paths):
     counts, data = build(**paths)
     assert counts == {"demo-01": FIRST, "demo-02": SECOND}
-    assert data.rules_version == "synthetic-fixtures-v1"
+    assert data.rules_version == "synthetic-fixtures-v2"
     rows = {(s.batch, s.band): s for s in data.selections}
     assert len(rows) == 12
     for batch, totals in {
@@ -227,7 +228,7 @@ def test_safe_rejections_and_private_storage(paths, caplog, capsys):
 
 def assert_matches_clean(paths):
     root = paths["database"].parent / "reference"
-    build(FIXTURES, root / "db", root / "snapshot")
+    build(FIXTURES, root / "db", root / "snapshot", fixture=True)
     assert state(paths["database"]) == state(root / "db")
     assert paths["output"].read_bytes() == (root / "snapshot").read_bytes()
 
@@ -242,7 +243,7 @@ def test_batch_rollback_and_retry(paths):
                 raise RuntimeError("injected")
             return super().classify(masked_text)
 
-    with pytest.raises(RuntimeError, match="injected"):
+    with pytest.raises(RuntimeError, match="Classification failed"):
         build(**paths, classifier=Interrupted())
     assert not paths["output"].exists()
     with closing(sqlite3.connect(paths["database"])) as db:
@@ -268,7 +269,7 @@ def test_publication_failure_and_recovery(paths, monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(Path, "replace", fail_replace)
-        with pytest.raises(OSError, match="injected"):
+        with pytest.raises(OSError, match="file operation failed"):
             build(**paths)
     assert paths["output"].read_bytes() == previous
     assert set(paths["output"].parent.iterdir()) == {paths["database"], paths["output"]}
@@ -330,6 +331,7 @@ def test_cli_with_custom_paths(paths, monkeypatch, capsys):
         "sys.argv",
         [
             "build",
+            "--fixture",
             "--input-dir",
             str(paths["input_dir"]),
             "--database",
@@ -344,3 +346,178 @@ def test_cli_with_custom_paths(paths, monkeypatch, capsys):
     assert "987654" not in log.out + log.err
     assert "private_data" not in log.out + log.err
     assert paths["database"].exists() and paths["output"].exists()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "modify",
+        "delete",
+        "replace",
+        "truncate",
+        "reorder_lines",
+        "short_manifest",
+        "replace_id",
+        "short_prefix",
+        "checksum",
+        "masking_version",
+        "normalization_version",
+        "version",
+        "cue_ids",
+    ],
+)
+def test_history_blocks_publication(paths, change):
+    import shutil
+
+    folder = paths["database"].parent / "copy"
+    shutil.copytree(FIXTURES, folder)
+    paths["input_dir"] = folder
+    build(**paths)
+    source = folder / "demo-01.jsonl"
+    lines = source.read_bytes().splitlines(keepends=True)
+    if change == "modify":
+        source.write_bytes(b" " + source.read_bytes())
+    elif change == "delete":
+        source.unlink()
+    elif change == "replace":
+        source.write_bytes((folder / "demo-02.jsonl").read_bytes())
+    elif change == "truncate":
+        source.write_bytes(b"".join(lines[:-1]))
+    elif change == "reorder_lines":
+        source.write_bytes(b"".join(reversed(lines)))
+    elif change in ("short_manifest", "replace_id"):
+        batches = ["demo-01"]
+        if change == "replace_id":
+            batches.append("demo-03")
+            shutil.copyfile(folder / "demo-02.jsonl", folder / "demo-03.jsonl")
+        (folder / "manifest.json").write_text(
+            json.dumps({"synthetic": True, "batches": batches})
+        )
+    elif change == "short_prefix":
+        paths["through"] = "demo-01"
+    else:
+        with closing(sqlite3.connect(paths["database"])) as db:
+            if change == "checksum":
+                db.execute("UPDATE batches SET checksum=zeroblob(32)")
+            elif change == "cue_ids":
+                db.execute("UPDATE records SET cue_ids=?", (json.dumps(["unknown"]),))
+            else:
+                db.execute(f"UPDATE batches SET {change}='stale'")
+            db.commit()
+    before = state(paths["database"])
+    paths["output"].write_bytes(b"previous")
+    with pytest.raises(ValueError, match="Rebuild in a fresh database"):
+        build(**paths)
+    assert state(paths["database"]) == before
+    assert paths["output"].read_bytes() == b"previous"
+
+
+def test_legacy_database(paths):
+    with closing(sqlite3.connect(paths["database"])) as db:
+        db.execute("CREATE TABLE batches(batch_id TEXT, ordinal INTEGER, version TEXT)")
+        db.execute("INSERT INTO batches VALUES ('demo-01',0,'synthetic-fixtures-v1')")
+        db.commit()
+    before = state(paths["database"])
+    with pytest.raises(ValueError, match="Rebuild"):
+        build(**paths)
+    assert before == state(paths["database"])
+    assert not paths["output"].exists()
+
+
+def test_append_masked_equivalent(paths):
+    from hashlib import sha256
+
+    custom_inputs(paths, {"demo-01": [record(1, "Send the code 123456")]})
+    build(**paths)
+    folder = paths["input_dir"]
+    (folder / "manifest.json").write_text(
+        json.dumps({"synthetic": True, "batches": ["demo-01", "demo-02"]})
+    )
+    second = record(1, " SEND THE CODE 654321 ") | {"batch_id": "demo-02"}
+    (folder / "demo-02.jsonl").write_text(json.dumps(second))
+    counts, data = build(**paths)
+    assert counts["demo-02"] == BatchCounts(inputs=1, replayed=1)
+    assert data.selections[0].accepted == 1
+    with closing(sqlite3.connect(paths["database"])) as db:
+        assert db.execute("SELECT fingerprint FROM templates").fetchall() == [
+            (sha256(b"send the code [code]").digest(),)
+        ]
+        for batch, digest in db.execute("SELECT batch_id, checksum FROM batches"):
+            assert digest == sha256((folder / f"{batch}.jsonl").read_bytes()).digest()
+
+
+@pytest.mark.parametrize("during_ingestion", [True, False])
+def test_source_changes_during_build(paths, monkeypatch, during_ingestion):
+    from scamshield.pipeline import build as pipeline
+
+    custom_inputs(paths, {"demo-01": [record(1, "Example")]})
+    source = paths["input_dir"] / "demo-01.jsonl"
+    paths["output"].write_bytes(b"previous")
+    target = "ingest" if during_ingestion else "snapshot"
+    original = getattr(pipeline, target)
+
+    def mutate(*args):
+        source.write_bytes(b" " + source.read_bytes())
+        return original(*args)
+
+    monkeypatch.setattr(pipeline, target, mutate)
+    with pytest.raises(ValueError, match="Rebuild"):
+        build(**paths)
+    assert paths["output"].read_bytes() == b"previous"
+    with closing(sqlite3.connect(paths["database"])) as db:
+        for table in ("batches", "templates", "records"):
+            assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (
+                int(not during_ingestion),
+            )
+
+
+def test_fixture_isolation(paths):
+    paths.pop("fixture")
+    with pytest.raises(ValueError, match="Production detector unavailable"):
+        build(**paths, classifier=FixtureClassifier())
+    assert not paths["database"].exists() and not paths["output"].exists()
+    _, data = build(**paths, fixture=True)
+    assert data.classifier_mode == "fixture" and data.production_ready is False
+    for change in ({"classifier_mode": "production"}, {"production_ready": True}):
+        with pytest.raises(ValueError):
+            GoldSnapshot.model_validate(data.model_dump() | change)
+    with closing(sqlite3.connect(paths["database"])) as db:
+        assert db.execute(
+            "SELECT count(*) FROM records WHERE band=? AND cue_ids!='[]'",
+            (RiskBand.HIGH,),
+        ).fetchone() == (8,)
+
+
+def test_unreviewed_classifier_cue(paths):
+    from scamshield.pipeline.classification import Classification
+
+    class Unreviewed(FixtureClassifier):
+        def classify(self, masked_text):
+            return Classification(RiskBand.HIGH, Tactic.PAYMENT, ("unreviewed",))
+
+    with pytest.raises(ValueError) as error:
+        build(**paths, classifier=Unreviewed())
+    assert error.value.__context__ is None
+    assert not paths["output"].exists()
+    with closing(sqlite3.connect(paths["database"])) as db:
+        assert db.execute("SELECT count(*) FROM batches").fetchone() == (0,)
+
+
+def test_cli_defaults_to_unavailable_production(paths, monkeypatch, capsys):
+    from scamshield.pipeline.build import main
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "build",
+            "--database",
+            str(paths["database"]),
+            "--output",
+            str(paths["output"]),
+        ],
+    )
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+    assert exit_info.value.code == 1
+    assert "Production detector unavailable" in capsys.readouterr().err
+    assert not paths["database"].exists() and not paths["output"].exists()

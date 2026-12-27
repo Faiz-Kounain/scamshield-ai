@@ -3,14 +3,15 @@
 import argparse
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import asdict
 from pathlib import Path
 
-from .classification import Classifier, FixtureClassifier
+from .classification import FIXTURE_VERSION, Classifier, FixtureClassifier
 from .contracts import GoldSnapshot, SyntheticManifest
 from .gold import publish, snapshot
-from .silver import BatchCounts, ingest, initialize
+from .history import REBUILD, validate_history
+from .silver import BatchCounts, check_state, ingest, initialize
 
 DEMO_DIR = Path(__file__).resolve().parents[2] / "data" / "synthetic"
 
@@ -33,15 +34,43 @@ def check_fixture_totals(counts: dict[str, BatchCounts], data: GoldSnapshot) -> 
 def build(
     input_dir: Path = Path("data/synthetic"),
     database: Path = Path("build/silver.sqlite3"),
-    output: Path = Path("build/analytics.json"),
+    output: Path = Path("build/analytics.fixture.json"),
     *,
+    fixture: bool = False,
     classifier: Classifier | None = None,
     through: str | None = None,
 ) -> tuple[dict[str, BatchCounts], GoldSnapshot]:
-    if classifier is None:
-        classifier = FixtureClassifier()
+    if fixture is not True:
+        raise ValueError(
+            "Production detector unavailable. Use --fixture for tests only."
+        )
+    error: Exception = RuntimeError("Classification failed or build interrupted.")
+    # Unexpected adapter failures may contain message text. Expose fixed errors only.
+    with suppress(Exception):
+        try:
+            adapter = classifier if classifier is not None else FixtureClassifier()
+            if adapter.version != FIXTURE_VERSION:
+                raise ValueError()
+            return _build(input_dir, database, output, adapter, through)
+        except (ValueError, sqlite3.Error, FileNotFoundError):
+            error = ValueError(
+                "Synthetic input, history or processing version changed. " + REBUILD
+            )
+        except OSError:
+            error = OSError("Synthetic file operation failed. " + REBUILD)
+    raise error
+
+
+def _build(
+    input_dir: Path,
+    database: Path,
+    output: Path,
+    classifier: Classifier,
+    through: str | None,
+) -> tuple[dict[str, BatchCounts], GoldSnapshot]:
     manifest_path = input_dir / "manifest.json"
-    manifest = SyntheticManifest.model_validate_json(manifest_path.read_bytes())
+    original_manifest = manifest_path.read_bytes()
+    manifest = SyntheticManifest.model_validate_json(original_manifest)
     batches = manifest.batches
     if input_dir.resolve() == DEMO_DIR and batches != ("demo-01", "demo-02"):
         raise ValueError("Unexpected fixture manifest")
@@ -54,19 +83,28 @@ def build(
     if through is not None:
         batches = batches[: batches.index(through) + 1]
 
+    files = {batch: files[batch] for batch in batches}
     database.parent.mkdir(parents=True, exist_ok=True)
     counts = {}
     with closing(sqlite3.connect(database)) as db:
         initialize(db)
+        digests = validate_history(db, files, FIXTURE_VERSION)
+        committed = db.execute("SELECT count(*) FROM batches").fetchone()[0]
+        check_state(db, batches[:committed], FIXTURE_VERSION)
         for ordinal, batch in enumerate(batches):
-            counts[batch] = ingest(db, files[batch], batch, ordinal, classifier)
+            counts[batch] = ingest(
+                db, files[batch], batch, ordinal, classifier, digests[batch]
+            )
         # Serialize validation and export against other writers. A failed export
         # leaves the completed batches available for a replay.
         with db:
             db.execute("BEGIN IMMEDIATE")
-            data = snapshot(db, batches, classifier.version)
+            data = snapshot(db, batches, FIXTURE_VERSION)
             if input_dir.resolve() == DEMO_DIR:
                 check_fixture_totals(counts, data)
+            if manifest_path.read_bytes() != original_manifest:
+                raise ValueError("Manifest changed during build")
+            validate_history(db, files, FIXTURE_VERSION)
             publish(data, output)
     return counts, data
 
@@ -75,24 +113,31 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Build synthetic analytics with fixture assignments only"
     )
+    parser.add_argument(
+        "--fixture", action="store_true", help="Use test-only fixture assignments"
+    )
     parser.add_argument("--input-dir", type=Path, default=Path("data/synthetic"))
     parser.add_argument("--database", type=Path, default=Path("build/silver.sqlite3"))
-    parser.add_argument("--output", type=Path, default=Path("build/analytics.json"))
+    parser.add_argument(
+        "--output", type=Path, default=Path("build/analytics.fixture.json")
+    )
     parser.add_argument(
         "--through", help="Process a manifest prefix ending with this batch ID"
     )
     args = parser.parse_args()
     try:
         counts, data = build(**vars(args))
-    except (ValueError, OSError, sqlite3.Error) as exc:
+    except (ValueError, OSError, RuntimeError) as exc:
         parser.exit(
             1,
-            f"Synthetic build failed ({type(exc).__name__}). Check inputs, history and output paths.\n",
+            f"Synthetic build failed. {exc}\n",
         )
     total = data.selections[0]
     print(
         json.dumps(
             {
+                "classifier_mode": data.classifier_mode,
+                "production_ready": data.production_ready,
                 "version": data.rules_version,
                 "batches": {batch: asdict(report) for batch, report in counts.items()},
                 "stored": {
