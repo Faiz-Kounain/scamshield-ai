@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, StrictBool, ValidationInfo, field_validator, model_validator
 
 from scamshield.core.contracts import Contract, Message, RiskBand, Tactic, Version
+from scamshield.core.cues import RULES_VERSION
 from scamshield.core.masking import mask_text
 
 BatchId = Annotated[str, Field(pattern=r"^demo-[0-9]{2}$")]
@@ -96,13 +97,18 @@ class Selection(Occurrences):
 
 class GoldSnapshot(SyntheticManifest):
     schema_version: Literal["2"]
-    classifier_mode: Literal["fixture"]
-    production_ready: Literal[False]
+    classifier_mode: Literal["fixture", "production"]
+    production_ready: StrictBool
     rules_version: Version
     selections: tuple[Selection, ...]
 
     @model_validator(mode="after")
     def complete_filters(self) -> Self:
+        production = self.classifier_mode == "production"
+        if production != self.production_ready or production != (
+            self.rules_version == RULES_VERSION
+        ):
+            raise ValueError("Incompatible classifier and snapshot")
         expected = set(product(("all", *self.batches), ("all", *RiskBand)))
         keys = {(row.batch, row.band) for row in self.selections}
         if keys != expected or len(keys) != len(self.selections):

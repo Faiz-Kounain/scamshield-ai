@@ -1,9 +1,10 @@
-"""Offline fixture assignments only. Replace this adapter before detector release."""
+"""Production and explicit test-only offline adapters."""
 
 from typing import NamedTuple, Protocol
 
 from scamshield.core.contracts import RiskBand, Tactic
-from scamshield.core.cues import CueId
+from scamshield.core.cues import RULES_VERSION, CueId
+from scamshield.core.detection import classify
 
 NORMALIZATION_VERSION = "normalize-v1"
 FIXTURE_VERSION = "synthetic-fixtures-v2"
@@ -75,3 +76,10 @@ class FixtureClassifier:
         return _FIXTURES.get(
             normalize(masked_text), Classification(RiskBand.UNKNOWN, Tactic.OTHER)
         )
+
+
+class ProductionClassifier:
+    version = RULES_VERSION
+
+    def classify(self, masked_text: str) -> Classification:
+        return Classification(*classify(masked_text))

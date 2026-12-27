@@ -473,7 +473,7 @@ def test_source_changes_during_build(paths, monkeypatch, during_ingestion):
 
 def test_fixture_isolation(paths):
     paths.pop("fixture")
-    with pytest.raises(ValueError, match="Production detector unavailable"):
+    with pytest.raises(ValueError, match="requires explicit fixture mode"):
         build(**paths, classifier=FixtureClassifier())
     assert not paths["database"].exists() and not paths["output"].exists()
     _, data = build(**paths, fixture=True)
@@ -503,7 +503,7 @@ def test_unreviewed_classifier_cue(paths):
         assert db.execute("SELECT count(*) FROM batches").fetchone() == (0,)
 
 
-def test_cli_defaults_to_unavailable_production(paths, monkeypatch, capsys):
+def test_cli_defaults_to_production(paths, monkeypatch, capsys):
     from scamshield.pipeline.build import main
 
     monkeypatch.setattr(
@@ -516,8 +516,83 @@ def test_cli_defaults_to_unavailable_production(paths, monkeypatch, capsys):
             str(paths["output"]),
         ],
     )
-    with pytest.raises(SystemExit) as exit_info:
+    main()
+    assert json.loads(capsys.readouterr().out)["classifier_mode"] == "production"
+    assert paths["database"].exists() and paths["output"].exists()
+
+
+def test_production_reconciliation_and_replay(paths):
+    from scamshield.core.contracts import AnalysisRequest
+    from scamshield.core.detection import RULES_VERSION, analyze, classify
+    from scamshield.core.masking import mask_text
+
+    paths.pop("fixture")
+    counts, data = build(**paths)
+    assert counts == {"demo-01": FIRST, "demo-02": SECOND}
+    assert data.classifier_mode == "production" and data.production_ready
+    assert data.rules_version == RULES_VERSION
+    total = data.selections[0]
+    assert (total.accepted, total.distinct, total.repeats) == (15, 13, 2)
+    assert sum(x.new + x.repeats for x in total.by_tactic.values()) == 15
+    assert sum(x.new + x.repeats for x in total.by_band.values()) == 15
+    before = state(paths["database"])
+    payload = paths["output"].read_bytes()
+    with closing(sqlite3.connect(paths["database"])) as db:
+        for batch, line, band, tactic, cues, version in db.execute(
+            "SELECT batch_id,line,band,tactic,cue_ids,version FROM records"
+        ):
+            row = (FIXTURES / f"{batch}.jsonl").read_bytes().splitlines()[line - 1]
+            message = json.loads(row)["text"]
+            decision = classify(mask_text(message))
+            live = analyze(AnalysisRequest(text=message))
+            assert band == decision.band == live.band
+            assert tactic == decision.tactic
+            assert (
+                json.loads(cues)
+                == list(decision.cue_ids)
+                == [cue.id for cue in live.cues]
+            )
+            assert version == live.rules_version == RULES_VERSION
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    counts, replay = build(**paths)
+    assert sum(c.replayed for c in counts.values()) == 17
+    assert all(c.accepted == c.new_templates == 0 for c in counts.values())
+    assert data == replay and state(paths["database"]) == before
+    assert paths["output"].read_bytes() == payload
+    with pytest.raises(ValueError, match="Rebuild"):
+        build(**paths, fixture=True)
+    assert paths["output"].read_bytes() == payload
+
+
+def test_production_incremental(paths):
+    paths.pop("fixture")
+    counts, _ = build(**paths, through="demo-01")
+    assert counts["demo-01"] == FIRST
+    counts, _ = build(**paths)
+    assert counts["demo-02"] == SECOND
+    with pytest.raises(ValueError, match="Rebuild"):
+        build(**paths, fixture=True)
+
+
+def test_cli_blocks_incompatible_history(paths, monkeypatch, capsys):
+    from scamshield.pipeline.build import main
+
+    build(**paths)
+    prior = state(paths["database"])
+    gold = paths["output"].read_bytes()
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "build",
+            "--database",
+            str(paths["database"]),
+            "--output",
+            str(paths["output"]),
+        ],
+    )
+    with pytest.raises(SystemExit) as caught:
         main()
-    assert exit_info.value.code == 1
-    assert "Production detector unavailable" in capsys.readouterr().err
-    assert not paths["database"].exists() and not paths["output"].exists()
+    assert caught.value.code == 1
+    assert "Rebuild" in capsys.readouterr().err
+    assert state(paths["database"]) == prior and paths["output"].read_bytes() == gold

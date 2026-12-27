@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 from typing import Literal
 
 from scamshield.core.contracts import RiskBand, Tactic
+from scamshield.core.cues import RULES_VERSION
 
 from .contracts import GoldSnapshot, Occurrences, Selection
 from .silver import check_state
@@ -61,8 +62,8 @@ def snapshot(
     return GoldSnapshot(
         synthetic=True,
         schema_version="2",
-        classifier_mode="fixture",
-        production_ready=False,
+        classifier_mode="production" if version == RULES_VERSION else "fixture",
+        production_ready=version == RULES_VERSION,
         rules_version=version,
         batches=batches,
         selections=selections,

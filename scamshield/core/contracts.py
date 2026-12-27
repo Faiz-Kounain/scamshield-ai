@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from .cues import CHECK, TEMPLATES, UNCERTAINTY, CueId
+from .cues import CHECK, TEMPLATES, UNCERTAINTY, CueId, evidence_pattern
 from .masking import mask_text
 
 MAX_BODY_BYTES = 32 * 1024
@@ -86,10 +86,36 @@ def _masked_message(request: AnalysisRequest) -> str:
     return re.sub(r"\S*@\S*", "[EMAIL]", mask_text(request.text))
 
 
+def guidance(ids: tuple[CueId, ...]) -> str:
+    for key in (
+        CueId.JOB,
+        CueId.JOB_FEE,
+        CueId.HIRED,
+        CueId.RECRUIT,
+        CueId.GIFT,
+        CueId.CARDS,
+        CueId.CARD,
+        CueId.PARCEL,
+        CueId.DELIVERY,
+        CueId.BANK,
+        CueId.ACCOUNT,
+        CueId.FROZEN,
+        CueId.FREEZE,
+        CueId.BLOCK,
+        CueId.CLOSE,
+        CueId.SUSPEND,
+    ):
+        if key in ids:
+            return TEMPLATES[key].action
+    if ids and ids[0] == CueId.SECRET:
+        return TEMPLATES[CueId.PASSWORD].action
+    return TEMPLATES[ids[0]].action if ids else CHECK
+
+
 class AnalysisResult(VerificationGuidance):
     band: RiskBand
     cues: tuple[SuspiciousCue, ...]
-    rules_version: Literal["contract-v1"] = Field(alias="rulesVersion")
+    rules_version: Literal["contract-v1", "rules-v1"] = Field(alias="rulesVersion")
 
     @model_validator(mode="after")
     def require_evidence(self, info: ValidationInfo) -> Self:
@@ -101,7 +127,7 @@ class AnalysisResult(VerificationGuidance):
         ids = {cue.id for cue in self.cues}
         if len(ids) != len(self.cues):
             raise ValueError("Duplicate evidence")
-        expected = TEMPLATES[self.cues[0].id].action if self.cues else CHECK
+        expected = guidance(tuple(c.id for c in self.cues))
         if self.verification_step != expected:
             raise ValueError("Unrelated guidance")
         for field in (
@@ -112,10 +138,9 @@ class AnalysisResult(VerificationGuidance):
             if field.lower() == masked:
                 raise ValueError("Response would echo the submission")
         remaining = masked
-        for cue in self.cues:
+        for cue in sorted(self.cues, key=lambda item: -len(item.excerpt)):
             # Only cite entire reviewed phrases, never arbitrary spans or tokens.
-            pattern = rf"(?<!\S){re.escape(cue.excerpt)}(?=[.,!?;:]?(?:\s|$))"
-            remaining, found = re.subn(pattern, " ", remaining)
+            remaining, found = evidence_pattern(cue.id).subn(" ", remaining)
             if not found:
                 raise ValueError("Unsupported evidence")
         if self.cues and not re.search(r"\w", remaining):
@@ -126,8 +151,10 @@ class AnalysisResult(VerificationGuidance):
 def analyze_request(
     request: AnalysisRequest,
     classify: Callable[[str], tuple[RiskBand, tuple[CueId, ...]]],
+    *,
+    rules_version: Literal["contract-v1", "rules-v1"] = "contract-v1",
 ) -> AnalysisResult:
-    """Response boundary. The future detector supplies only a band and cue IDs."""
+    """Only accept reviewed cue IDs across the detector boundary."""
     # Discard arbitrary detector errors and validation details before raising.
     with suppress(Exception):
         band, ids = classify(_masked_message(request))
@@ -141,9 +168,9 @@ def analyze_request(
             {
                 "band": band,
                 "cues": cues,
-                "verificationStep": TEMPLATES[cues[0].id].action if cues else CHECK,
+                "verificationStep": guidance(ids),
                 "uncertainty": UNCERTAINTY,
-                "rulesVersion": "contract-v1",
+                "rulesVersion": rules_version,
             },
             context=request,
         )

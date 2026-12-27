@@ -7,7 +7,12 @@ from contextlib import closing, suppress
 from dataclasses import asdict
 from pathlib import Path
 
-from .classification import FIXTURE_VERSION, Classifier, FixtureClassifier
+from .classification import (
+    FIXTURE_VERSION,
+    Classifier,
+    FixtureClassifier,
+    ProductionClassifier,
+)
 from .contracts import GoldSnapshot, SyntheticManifest
 from .gold import publish, snapshot
 from .history import REBUILD, validate_history
@@ -33,23 +38,35 @@ def check_fixture_totals(counts: dict[str, BatchCounts], data: GoldSnapshot) -> 
 
 def build(
     input_dir: Path = Path("data/synthetic"),
-    database: Path = Path("build/silver.sqlite3"),
-    output: Path = Path("build/analytics.fixture.json"),
+    database: Path | None = None,
+    output: Path | None = None,
     *,
     fixture: bool = False,
     classifier: Classifier | None = None,
     through: str | None = None,
 ) -> tuple[dict[str, BatchCounts], GoldSnapshot]:
-    if fixture is not True:
+    if classifier is not None and fixture is not True:
         raise ValueError(
-            "Production detector unavailable. Use --fixture for tests only."
+            "A custom classifier requires explicit fixture mode. Use --fixture."
         )
+    if type(fixture) is not bool:
+        raise ValueError("Invalid classifier mode")
+    if fixture:
+        database = database or Path("build/silver.fixture.sqlite3")
+        output = output or Path("build/analytics.fixture.json")
+    else:
+        database = database or Path("build/silver.production.sqlite3")
+        output = output or Path("build/analytics.json")
     error: Exception = RuntimeError("Classification failed or build interrupted.")
     # Unexpected adapter failures may contain message text. Expose fixed errors only.
     with suppress(Exception):
         try:
-            adapter = classifier if classifier is not None else FixtureClassifier()
-            if adapter.version != FIXTURE_VERSION:
+            adapter = (
+                classifier
+                if classifier is not None
+                else (FixtureClassifier() if fixture else ProductionClassifier())
+            )
+            if fixture and adapter.version != FIXTURE_VERSION:
                 raise ValueError()
             return _build(input_dir, database, output, adapter, through)
         except (ValueError, sqlite3.Error, FileNotFoundError):
@@ -88,9 +105,9 @@ def _build(
     counts = {}
     with closing(sqlite3.connect(database)) as db:
         initialize(db)
-        digests = validate_history(db, files, FIXTURE_VERSION)
+        digests = validate_history(db, files, classifier.version)
         committed = db.execute("SELECT count(*) FROM batches").fetchone()[0]
-        check_state(db, batches[:committed], FIXTURE_VERSION)
+        check_state(db, batches[:committed], classifier.version)
         for ordinal, batch in enumerate(batches):
             counts[batch] = ingest(
                 db, files[batch], batch, ordinal, classifier, digests[batch]
@@ -99,28 +116,26 @@ def _build(
         # leaves the completed batches available for a replay.
         with db:
             db.execute("BEGIN IMMEDIATE")
-            data = snapshot(db, batches, FIXTURE_VERSION)
+            data = snapshot(db, batches, classifier.version)
             if input_dir.resolve() == DEMO_DIR:
                 check_fixture_totals(counts, data)
             if manifest_path.read_bytes() != original_manifest:
                 raise ValueError("Manifest changed during build")
-            validate_history(db, files, FIXTURE_VERSION)
+            validate_history(db, files, classifier.version)
             publish(data, output)
     return counts, data
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build synthetic analytics with fixture assignments only"
+        description="Build synthetic analytics from approved synthetic batches"
     )
     parser.add_argument(
         "--fixture", action="store_true", help="Use test-only fixture assignments"
     )
     parser.add_argument("--input-dir", type=Path, default=Path("data/synthetic"))
-    parser.add_argument("--database", type=Path, default=Path("build/silver.sqlite3"))
-    parser.add_argument(
-        "--output", type=Path, default=Path("build/analytics.fixture.json")
-    )
+    parser.add_argument("--database", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument(
         "--through", help="Process a manifest prefix ending with this batch ID"
     )
