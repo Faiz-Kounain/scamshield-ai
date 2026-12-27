@@ -643,7 +643,12 @@ def test_ambiguous_bronze_inputs_are_rejected(paths):
 
 @pytest.mark.parametrize(
     "column,legacy",
-    [("masking_version", "mask-v1"), ("version", "rules-v1"), ("version", "rules-v2")],
+    [
+        ("masking_version", "mask-v1"),
+        ("version", "rules-v1"),
+        ("version", "rules-v2"),
+        ("version", "rules-v3"),
+    ],
 )
 def test_incompatible_history_cannot_be_extended(paths, column, legacy):
     paths.pop("fixture")

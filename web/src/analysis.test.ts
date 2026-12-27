@@ -26,13 +26,13 @@ const result = {
   cues: [{id:"otp_disclosure", excerpt:"otp", reason:"A code was requested."}],
   verificationStep: "Open the app directly.",
   uncertainty: "Sender unknown.",
-  rulesVersion: "rules-v3",
+  rulesVersion: "rules-v4",
 };
 
 test.each([
   "different account", "safe account", "card details", "card number",
   "security code", "security answer", "recovery key", "top up", "processing fee",
-])("accept reviewed v3 phrase ID %s only for v3", id => {
+])("accept reviewed v4 phrase ID %s only for v4", id => {
   const response = { ...result, cues: [{ ...result.cues[0], id }] };
   expect(validAnalysis(response)).toBe(true);
   expect(validAnalysis({ ...response, rulesVersion: "contract-v1" })).toBe(false);
@@ -47,6 +47,7 @@ test.each([
   { ...result, rulesVersion: "unsupported" },
   { ...result, rulesVersion: "rules-v1" },
   { ...result, rulesVersion: "rules-v2" },
+  { ...result, rulesVersion: "rules-v3" },
 ])("reject incompatible response %#", data => {
   expect(validAnalysis(data)).toBe(false);
 });

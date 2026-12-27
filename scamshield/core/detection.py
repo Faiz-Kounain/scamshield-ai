@@ -68,8 +68,22 @@ _CHANNEL_DISCLOSURE = re.compile(
     r" (password|passcode|otp|pin|cvv|credentials)\b"
 )
 _PUBLIC_MATERIAL = re.compile(
-    r" (?:policy|rules|reset link|reset email|instructions|guidelines|requirements|"
-    r"manager|training|format|template|of conduct|of practice|of ethics)\b"
+    r" (?:policy|rules|reset (?:link|email|instructions|guide|page)|instructions|guidelines|requirements|"
+    r"manager|training|format|template|of conduct|of practice|of ethics|screen|form|field|settings|example|"
+    r"security|test|strength|checker|expiration|expiry|protection|recovery instructions)\b"
+)
+# Allow short service descriptions only inside an explicit disclosure request.
+# A channel noun (e.g. "email password expired") is not itself a request.
+_TRANSMIT = re.compile(
+    r"\b(?:send|share|relay|pass|forward|email|message|text|dm|upload|post|show|"
+    r"attach|submit|recite|read back|paste|hand over|give) "
+    r"(?:(?:to )?(?:me|us|(?:the |our )?(?:admin|administrator|agent|operator|"
+    r"technician|moderator|representative|assistant|help desk)) )?"
+    r"(?:(?:a |an |the )?(?P<image>screenshot|photo|image) of )?"
+    r"(?:your|the|my|our|their) "
+    r"(?:(?!(?:and|or|without|about|on|for|with|to|reset|policy|instructions|redacted|masked)\b)[\w-]+ ){0,3}"
+    r"(?P<secret>password|passcode|pin|otp|cvv|credentials|recovery phrase|recovery key|"
+    r"security answer|(?:authentication|authenticator|verification|login|backup|one-time) codes?)\b"
 )
 _PAY = re.compile(
     r"\b(?:pay(?! (?:attention|respects|day)\b)|transfer|send|wire|remit|buy|purchase|move|forward|route|deposit|redirect|recharge|prepay|top up|"
@@ -391,6 +405,20 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
 
 def _access_risk(clause: str, context: str, cite: _Cite) -> None:
     """Collect explicit disclosure cues, including a request referring back to a secret."""
+    for request in _TRANSMIT.finditer(clause):
+        if _PUBLIC_MATERIAL.match(clause[request.end() :]):
+            continue
+        secret = request["secret"]
+        if secret.endswith((" code", " codes")):
+            secret = secret.split()[-1]
+        if cite(Tactic.DISCLOSURE, request[0], _SECRETS[secret]) and request["image"]:
+            cite(
+                Tactic.DISCLOSURE,
+                request["image"],
+                CueId.SCREENSHOT,
+                CueId.PHOTO,
+                CueId.IMAGE,
+            )
     if _UNTRUSTED_CHANNEL.search(clause):
         if (
             direct := _CHANNEL_DISCLOSURE.search(clause)

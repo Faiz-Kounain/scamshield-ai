@@ -21,6 +21,13 @@ _WORK = (
     CueId.HIRING,
     CueId.ROLE,
 )
+_HIRING = (
+    *_WORK,
+    CueId.VACANCY,
+    CueId.PLACEMENT,
+    CueId.EMPLOYMENT,
+    CueId.SHORTLIST,
+)
 _INCOME = (
     CueId.COMMISSION,
     CueId.WITHDRAW,
@@ -59,7 +66,8 @@ _OUTGOING = (CueId.COLLECT, CueId.DEBIT, CueId.QR, CueId.PAYMENT, CueId.UPI)
 _SETTLED = re.compile(
     r"\b(?:waived|optional|paid in full|already paid|has been paid|received your payment|"
     r"reimbursed|refunded|receipt|cancelled|canceled|will reimburse|at our expense|free of charge|"
-    r"has ended|is over|already finished|completed the job|will cover|on your behalf)\b"
+    r"has ended|is over|already finished|completed the job|will cover|on your behalf|"
+    r"fee waiver|direct deposit|deposit refund)\b"
 )
 _DEMAND = re.compile(
     r"\b(?:pay|paying|wire|remit|transfer|send|submit|prepay|purchase|buy|"
@@ -82,6 +90,24 @@ _INCOMING = re.compile(
 _OUTFLOW = re.compile(
     r"\b(?:collect request|debit|qr|payment request|upi request|transfer request)\b"
 )
+_PREREQUISITE = re.compile(
+    r"\b(?:conditional on|contingent on|subject to|depends on|requires?) "
+    r"(?:(?:a|an|the|your|paying|sending|remitting|refundable|security|processing|"
+    r"registration|joining|advance|upfront|training|verification|booking) ){0,5}"
+    r"(?:fee|fees|charge|payment|bond|deposit)\b"
+)
+_AMOUNT_REQUEST = re.compile(
+    r"\b(?:pay|send|transfer|wire|remit) (?:me |us |the sum of )?"
+    r"(?:₹|\$|inr\b|rs\.?\s|rupees\b) *(?:\d+(?:,\d+)*\b|\[redacted\])"
+)
+_JOB_PURPOSE = re.compile(
+    r"\b(?:to (?:secure|confirm|reserve|obtain|start|accept|join|unlock|get)|"
+    r"before (?:joining|starting|you (?:start|join))|as a condition of)\b"
+)
+_PAYER = re.compile(
+    r"\b(?:we|they|employer|company|business|agency|firm) (?:will |shall |must |can )?"
+    r"(?:pay|transfer|send|wire|remit|cover)\b|\b(?:salary|stipend|wages|direct deposit|paid by us)\b"
+)
 # No link to an independent purchase, a routine expense or a fee paid by the employer.
 _INCIDENTAL = re.compile(
     r"\b(?:meal|food|parking|rail|bus|travel|taxi|lunch|canteen|cafeteria|conference|"
@@ -97,6 +123,39 @@ def incidental_cost(clause: str) -> bool:
 
 def _first(text: str, choices: tuple[CueId, ...]) -> CueId | None:
     return next((cue for cue in choices if evidence_pattern(cue).search(text)), None)
+
+
+def _hiring_cost(clause: str, context: str) -> tuple[CueId, ...]:
+    """Bind the cost to a hiring condition, without ever quoting a price."""
+    if _PAYER.search(clause):
+        return ()
+    if condition := _PREREQUISITE.search(clause):
+        opportunity = _first(context, _HIRING)
+        cost = _first(condition[0], _COST)
+        link = _first(
+            condition[0],
+            (
+                CueId.CONDITIONAL,
+                CueId.CONTINGENT,
+                CueId.SUBJECT_TO,
+                CueId.DEPENDS,
+                CueId.REQUIRES,
+                CueId.REQUIRE,
+            ),
+        )
+        if opportunity and cost and link:
+            return cost, opportunity, link
+    if request := _AMOUNT_REQUEST.search(clause):
+        purpose = clause[request.end() : request.end() + 80]
+        if purpose_link := _JOB_PURPOSE.search(purpose):
+            target = _first(purpose[purpose_link.start() :], _HIRING)
+            verb = _first(
+                request[0],
+                (CueId.PAY, CueId.TRANSFER, CueId.REMIT, CueId.WIRE, CueId.SEND_FUNDS),
+            )
+            if target and verb:
+                return verb, target
+    return ()
 
 
 def financial_condition(
@@ -124,7 +183,11 @@ def financial_condition(
             return approval, flow, credit
 
     demand = f"{clause} {continuation}"
-    if incidental_cost(clause) or not _GATE.search(demand):
+    if incidental_cost(clause):
+        return ()
+    if hiring := _hiring_cost(clause, context):
+        return hiring
+    if not _GATE.search(demand):
         return ()
     if _FUND.search(clause):
         cost = _first(clause, _FUNDING)

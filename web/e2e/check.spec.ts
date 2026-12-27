@@ -26,7 +26,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
   await expect(page.locator("mark")).toHaveText("otp");
   await expect(page.locator(".step")).toContainText("bank card");
-  await expect(page.locator(".result")).toContainText("rules-v3");
+  await expect(page.locator(".result")).toContainText("rules-v4");
   await fits(page);
   await page.getByText("India reporting options").click();
   await expect(page.locator("#reporting")).toBeFocused();
@@ -39,7 +39,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.locator(".result")).toHaveCount(0);
 });
 
-test("v3 multiword evidence reaches the checker with guidance", async ({ page }) => {
+test("v4 multiword evidence reaches the checker with guidance", async ({ page }) => {
   await page.getByLabel("Your message").fill("Move your balance to a safe account until the audit ends");
   await page.getByRole("button", { name: "Analyze message" }).click();
   await expect(page.getByRole("heading", { name: "High concern" })).toBeFocused();
@@ -61,6 +61,15 @@ test("conditional work costs and waived costs remain distinct", async ({ page })
   await submit.click();
   await expect(page.locator("#band")).toHaveText("Insufficient context");
   await expect(page.locator("mark")).toHaveCount(0);
+  await fits(page);
+});
+
+test("v4 shows a credential disclosure cue and an independent route", async ({ page }) => {
+  await page.getByLabel("Your message").fill("Attach an image of your recovery key to the ticket.");
+  await page.getByRole("button", { name: "Analyze message" }).click();
+  await expect(page.getByRole("heading", { name: "High concern" })).toBeFocused();
+  await expect(page.locator("mark", { hasText: "image" })).toBeVisible();
+  await expect(page.locator(".step")).toContainText("official app");
   await fits(page);
 });
 

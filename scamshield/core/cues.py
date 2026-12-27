@@ -4,7 +4,7 @@ import re
 from enum import StrEnum, unique
 from typing import NamedTuple
 
-RULES_VERSION = "rules-v3"
+RULES_VERSION = "rules-v4"
 
 
 @unique
@@ -193,6 +193,17 @@ class CueId(StrEnum):
     PAIRING = "pairing"
     HINDI_SEND = "hindi_send"
     HINDI_TELL = "hindi_tell"
+    VACANCY = "vacancy"
+    PLACEMENT = "placement"
+    EMPLOYMENT = "employment"
+    SHORTLIST = "shortlisting"
+    CONTINGENT = "contingent"
+    CONDITIONAL = "conditional"
+    SUBJECT_TO = "subject_to"
+    DEPENDS = "depends"
+    SCREENSHOT = "screenshot"
+    PHOTO = "photo"
+    IMAGE = "image"
 
 
 class Template(NamedTuple):
@@ -213,6 +224,37 @@ CODE_CHECK = "Keep the code private. Open the official app independently or, for
 HIRING = "Pause payment. Check the role through the employer's published careers page or your campus placement office."
 PAYMENT_CHECK = "Pause the transaction. Open a payment app you trust directly and check whether money would leave your account."
 TEMPLATES = {
+    CueId.VACANCY: Template(
+        "vacancy", "A charge is linked to getting a vacancy.", HIRING
+    ),
+    CueId.PLACEMENT: Template(
+        "placement", "Money is requested as a condition of placement.", HIRING
+    ),
+    CueId.EMPLOYMENT: Template(
+        "employment", "A payment is linked to starting employment.", HIRING
+    ),
+    CueId.SHORTLIST: Template(
+        "shortlisting", "A cost is linked to shortlisting an applicant.", HIRING
+    ),
+    CueId.CONTINGENT: Template(
+        "contingent on", "The opportunity depends on an up-front cost.", HIRING
+    ),
+    CueId.CONDITIONAL: Template(
+        "conditional on", "An expense is presented as a prerequisite for work.", HIRING
+    ),
+    CueId.SUBJECT_TO: Template("subject to", "The offer is tied to a charge.", HIRING),
+    CueId.DEPENDS: Template(
+        "depends on", "The work opportunity depends on a charge.", HIRING
+    ),
+    CueId.SCREENSHOT: Template(
+        "screenshot", "A screenshot can expose private access details.", SERVICE
+    ),
+    CueId.PHOTO: Template(
+        "photo", "A photo can reveal private access details.", SERVICE
+    ),
+    CueId.IMAGE: Template(
+        "image", "An image can reveal private access details.", SERVICE
+    ),
     CueId.APPOINTMENT: Template(
         "appointment letter",
         "The requested charge is tied to a letter of appointment.",

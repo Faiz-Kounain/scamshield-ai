@@ -136,6 +136,10 @@ def guidance(ids: tuple[CueId, ...]) -> str:
         CueId.RECEIVE,
         CueId.REIMBURSE,
         CueId.CASHBACK,
+        CueId.VACANCY,
+        CueId.PLACEMENT,
+        CueId.EMPLOYMENT,
+        CueId.SHORTLIST,
         CueId.APPOINTMENT,
         CueId.ONBOARDING,
         CueId.APPRENTICE,
@@ -182,7 +186,7 @@ def guidance(ids: tuple[CueId, ...]) -> str:
 class AnalysisResult(VerificationGuidance):
     band: RiskBand
     cues: tuple[SuspiciousCue, ...]
-    rules_version: Literal["contract-v1", "rules-v3"] = Field(alias="rulesVersion")
+    rules_version: Literal["contract-v1", "rules-v4"] = Field(alias="rulesVersion")
 
     @model_validator(mode="after")
     def require_evidence(self, info: ValidationInfo) -> Self:
@@ -219,7 +223,7 @@ def analyze_request(
     request: AnalysisRequest,
     classify: Callable[[str], tuple[RiskBand, tuple[CueId, ...]]],
     *,
-    rules_version: Literal["contract-v1", "rules-v3"] = "contract-v1",
+    rules_version: Literal["contract-v1", "rules-v4"] = "contract-v1",
 ) -> AnalysisResult:
     """Only accept reviewed cue IDs across the detector boundary."""
     # Discard arbitrary detector errors and validation details before raising.
