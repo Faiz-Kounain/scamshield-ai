@@ -1,7 +1,8 @@
 """Deterministic English rules over masked clauses, shared by HTTP and Silver."""
 
 import re
-from typing import NamedTuple
+from collections.abc import Iterator
+from typing import NamedTuple, Protocol
 
 from .contracts import (
     AnalysisRequest,
@@ -29,10 +30,12 @@ _WARNING = re.compile(
 )
 _REQUEST = re.compile(
     r"\b(?:send|share|give|provide|tell|forward|reveal|disclose|confirm|supply|send over|type|tell me|hand over|"
-    r"reply(?: with)?|text|message|read out|enter|submit|what(?:'s| is)|i need)"
-    r" (?:me |us |to me |to us )?(?:the |your |my |this |a |an )?"
-    r"(?:(?:bank|account|login|upi|atm|email|verification|one[- ]time|security|access|debit card|credit card) ){0,2}"
-    r"(otp|code|password|pin|credentials|passcode)\b"
+    r"reply(?: with)?|text|message|read(?: out| back)?|enter|submit|paste|dictate|"
+    r"upload|post|provide us with|what(?:'s| is)|i need)"
+    r" (?:me |us |to me |to us )?(?:all |both )?(?:the |your |my |this |a |an |our |their )?"
+    r"(?:(?:bank|account|login|upi|atm|email|verification|one[- ]time|security|access|debit card|credit card|"
+    r"temporary|reset|authentication|authenticator|sms|mail|online|banking|card|recovery|backup|new|current|app|portal|user|device|cloud) ){0,3}"
+    r"(otp|code|codes|password|pin|credentials|passcode|cvv|recovery phrase|recovery key|security answer|card details|card number)\b"
 )
 _SECRETS = {
     "otp": CueId.OTP,
@@ -41,21 +44,92 @@ _SECRETS = {
     "pin": CueId.PIN,
     "credentials": CueId.LOGIN_INFO,
     "passcode": CueId.PASS,
+    "codes": CueId.CODES,
+    "cvv": CueId.CVV,
+    "recovery phrase": CueId.RECOVERY,
+    "recovery key": CueId.RECOVERY_KEY,
+    "security answer": CueId.SECURITY_ANSWER,
+    "card details": CueId.CARD_DETAILS,
+    "card number": CueId.CARD_NUMBER,
 }
+_INDIRECT = re.compile(
+    r"\b(otp|cvv|pin|password|passcode|credentials|recovery key|security answer|card details|card number)"
+    r" (?:is |are |will be |must be )?(?:needed|required|requested|sent|provided|shared)\b"
+)
+_UNTRUSTED_CHANNEL = re.compile(
+    r"\[url\]|\b(?:via (?:chat|email|text|sms)|by (?:chat|email|sms|phone)|in (?:this |the )?(?:reply|chat)|"
+    r"to (?:our|the) agent|to (?:me|us)|reply here|on (?:this|the) link)\b"
+)
 _PAY = re.compile(
-    r"\b(?:pay(?! (?:attention|respects|day)\b)|transfer|send|wire|remit|buy|purchase|"
-    r"requires?|make|submit|deposit)\b"
-    r"(?: [\w₹$-]+){0,4} (?:fee|deposit|payment|money|funds|cash|gift cards?|"
-    r"rupees|inr|rs|[\u20b9$] ?\d+|\d+|\[redacted\])(?=\W|$)|\bpay (?:now|immediately|up|today|online|here|or|to claim|to unlock|to secure|for the job|for an interview|in secret)\b"
+    r"\b(?:pay(?! (?:attention|respects|day)\b)|transfer|send|wire|remit|buy|purchase|move|forward|route|deposit|redirect|recharge|prepay|top up|"
+    r"requires?|make|submit)\b"
+    r"(?: [\w₹$'-]+){0,5} (?:fees?|deposit|payment|money|funds|cash|gift cards?|"
+    r"balance|savings|wallet|charge|fine|invoice|premium|dues|rent|tax|bill|salary|earnings|pension|"
+    r"rupees|inr|rs|[\u20b9$] ?\d+|\d+|[₹$]?\[redacted\])(?=\W|$)|"
+    r"\bpay (?:now|immediately|up|upfront|today|online|here|or|me|us|to claim|to unlock|to secure|for the job|for an interview|in secret)\b"
+)
+_ADVANCE_BENEFIT = re.compile(
+    r"\b(?:loan|grant|commission|escrow|withdraw|withdrawal|cashback|refund|scholarship|earnings|payout)\b"
+)
+_ADVANCE_TERMS = re.compile(
+    r"\b(?:upfront|in advance|processing fee|release|unlock|to (?:receive|claim|withdraw)|before (?:we|you)|prepay)\b"
 )
 _SECRECY = re.compile(
     r"\b(?:secret|secretly|confidential|quiet|discreet|between us|don't tell|do not tell)\b"
 )
 _THREAT = re.compile(
-    r"\b(?:blocked|suspended|disconnected|closed|freeze|frozen|arrested|lose|terminated|penalty|legal action|arrest|block|suspend)\b"
+    r"\b(?:blocked|suspended|disconnected|closed|freeze|frozen|arrested|lose|terminated|penalty|legal action|arrest|block|suspend|deleted|destroyed|expose)\b"
 )
 _ROLE = re.compile(
-    r"\b(?:i am|i'm|this is|from|on behalf of|as|your) (?:the |your )?(manager|boss|ceo|bank)\b"
+    r"\b(?:i am|i'm|this is|from|on behalf of|as|your) (?:the |your )?"
+    r"(?:local |finance |hr |customer |police )?(manager|boss|ceo|bank|director|police|officer|support|recruiter|courier|friend|family)\b|"
+    r"\b(?:new number|(?:police|officer|support|director|courier) (?:speaking|here))\b"
+)
+_ROLES = (
+    CueId.MANAGER,
+    CueId.BOSS,
+    CueId.CEO,
+    CueId.BANK,
+    CueId.DIRECTOR,
+    CueId.OFFICER,
+    CueId.POLICE,
+    CueId.SUPPORT,
+    CueId.RECRUITER,
+    CueId.COURIER,
+    CueId.NEW_NUMBER,
+    CueId.IMPERSONATION,
+    CueId.RELATIVE,
+)
+_EDUCATION = re.compile(
+    r"\b(?:quiz(?=\s*:)|training example|security lesson|practice question|scam awareness|"
+    r"should (?:i|we|you)|would you ever|why (?:would|should)|is it (?:safe|okay|ok) to|"
+    r"how to (?:spot|avoid|recognize|recognise))\b"
+)
+_JOB = re.compile(
+    r"\b(?:interview|job|hired|recruitment|recruiter|job offer|employment offer)\b"
+)
+_SHIPPING = re.compile(r"\b(?:parcel|delivery|shipping|courier)\b")
+_PERSONAL = re.compile(
+    r"\b(?:personal|private) (?:bank )?(?:account|wallet|upi|number|address)\b"
+)
+_SENSITIVE = re.compile(
+    r"\b(?:allow|enable|install|give|grant|start|share|turn on)\b.{0,35}\b"
+    r"(?:remote (?:access|control)|screen sharing|your screen)\b"
+)
+_APPROVAL = re.compile(r"\b(?:approve|authorize|scan)\b")
+_REFUND = re.compile(
+    r"\b(?:refund|cashback|reimbursement|receive (?:a |your |the )?(?:money|payment|funds))\b"
+)
+_CONFIDENTIAL = re.compile(
+    r"\b(?:keep (?:it|this|the payment) (?:a )?(?:secret|quiet|confidential)|in secret|secretly|"
+    r"(?:do not|don't) (?:tell|call|inform|contact)|between us|be discreet|bypass|skip approval)\b"
+)
+_PAYMENT_NOTICE = re.compile(
+    r"\b(?:payment received|already paid|fee paid|payment confirmation|payment receipt|"
+    r"proof of payment|copy of (?:the |your )?(?:invoice|bill|payment))\b"
+)
+_UNRELATED_EXPENSE = re.compile(
+    r"\b(?:parking|cafeteria|lunch|bus|rail|meal|taxi|canteen) (?:fees?|bill|charge|money)\b"
 )
 _LINK = re.compile(
     r"\b(?:click|tap|visit|open|follow|log in|sign in|verify|use|update)\b.{0,48}(?:\blink\b|https?://|www\.|\[url\])"
@@ -67,6 +141,10 @@ _PRESSURE = re.compile(
 
 # Prefer longer reviewed evidence over one-word excerpts.
 _PAYMENT_CUES = (
+    CueId.REDIRECT,
+    CueId.RECHARGE,
+    CueId.PREPAY,
+    CueId.TOP_UP,
     CueId.DEPOSIT,
     CueId.GIFT,
     CueId.PAY_NOW,
@@ -87,6 +165,14 @@ _PAYMENT_CUES = (
     CueId.PAYMENT_REQUEST,
     CueId.PURCHASE,
     CueId.SUBMIT,
+    CueId.MOVE,
+    CueId.WALLET,
+    CueId.FINE,
+    CueId.FEES,
+    CueId.CASH,
+    CueId.FUNDS,
+    CueId.MONEY,
+    CueId.CHARGE,
 )
 _THREAT_CUES = (
     CueId.THREAT,
@@ -101,6 +187,10 @@ _THREAT_CUES = (
     CueId.BLOCKED,
     CueId.DECLINE,
     CueId.PENALTY,
+    CueId.DELETE,
+    CueId.DESTROY,
+    CueId.EXPOSE,
+    CueId.WARN,
     CueId.END,
     CueId.ACCOUNT,
 )
@@ -128,6 +218,9 @@ def _positive_segments(text: str) -> list[str]:
         r"[.!?;\n]+|\b(?:but|however|instead)\b", _QUOTES.sub(" ", text)
     ):
         start = len(segments)
+        if _EDUCATION.search(sentence):
+            segments.append("")
+            continue
         for part in _BOUNDARY.split(sentence):
             part = part.strip()
             if not part:
@@ -136,16 +229,222 @@ def _positive_segments(text: str) -> list[str]:
                 r"(?:keep (?:it|this|the payment)|(?:do not|don't) tell (?:anyone|anybody|others)|be discreet)\b",
                 part,
             )
-            if (_WARNING.search(part) and not secrecy) or re.search(
+            if (
+                _WARNING.search(part) and not secrecy and not _CONFIDENTIAL.match(part)
+            ) or re.search(
                 r"\b(?:example|sample|scam message|fake message|ignore this|fraudulent message)\s*:",
                 part,
             ):
+                segments.append("")
                 break
             if secrecy and len(segments) > start:
                 segments[-1] += " and " + part
             else:
                 segments.append(part)
     return segments
+
+
+def _local_entry(clause: str, request: re.Match[str]) -> bool:
+    """Distinguish using a secret locally from disclosing it to a recipient."""
+    return bool(
+        request[0].startswith(("enter ", "type ", "confirm "))
+        and re.search(
+            r"\b(?:your own|official|trusted|bookmarked|on your device|at the atm)\b",
+            clause,
+        )
+        and not re.search(r"\[url\]|\b(?:send|share|reply|here|chat|link)\b", clause)
+    )
+
+
+def _requests(clause: str) -> Iterator[re.Match[str]]:
+    for request in _REQUEST.finditer(clause):
+        if _local_entry(clause, request):
+            continue
+        if request[1] == "code" and re.match(
+            r" of (?:conduct|practice|ethics)\b", clause[request.end() :]
+        ):
+            continue
+        yield request
+
+
+class _Cite(Protocol):
+    def __call__(self, tactic: Tactic, clause: str, *choices: CueId) -> bool: ...
+
+
+def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> bool:
+    """A payment must have its own supporting cue before it can escalate."""
+    high_payment = False
+    threat = _THREAT.search(clause)
+    payment = _PAY.search(clause)
+    if payment and _PAYMENT_NOTICE.search(clause):
+        payment = None
+    if payment and cite(Tactic.PAYMENT, payment[0], *_PAYMENT_CUES):
+        # Only link adjacent hiring context to an actual up-front charge.
+        job_context = (
+            not _UNRELATED_EXPENSE.search(clause)
+            and _JOB.search(context)
+            and re.search(
+                r"\b(?:fee|fees|deposit|registration|advance|joining|upfront|processing)\b",
+                clause,
+            )
+        )
+        if job_context or (
+            not _UNRELATED_EXPENSE.search(clause)
+            and re.search(
+                r"\b(?:interview|job|prize|winnings|lottery|recruitment|reward|hired)\b",
+                clause,
+            )
+            and re.search(
+                r"\b(?:to|for|before|unlock|claim|secure|advance|registration|processing|requires?|must|deposit)\b",
+                clause,
+            )
+        ):
+            high_payment |= cite(
+                Tactic.PAYMENT,
+                context if job_context else clause,
+                CueId.JOB,
+                CueId.JOB_FEE,
+                CueId.PRIZE,
+                CueId.WIN,
+                CueId.HIRED,
+                CueId.RECRUIT,
+                CueId.REWARD,
+                CueId.LOTTERY,
+                CueId.RECRUITER,
+                CueId.OFFER,
+            )
+        elif _SHIPPING.search(context):
+            cite(
+                Tactic.PAYMENT,
+                context,
+                CueId.PARCEL,
+                CueId.DELIVERY,
+                CueId.SHIPPING,
+                CueId.COURIER,
+            )
+        if (
+            _PERSONAL.search(clause)
+            and re.search(r"\b(?:to|into|via|using)\b", clause)
+            and not re.search(r"\b(?:your|my own) (?:personal|private)\b", clause)
+        ):
+            high_payment |= cite(Tactic.PAYMENT, clause, CueId.PRIVATE, CueId.PERSONAL)
+        if re.search(r"\b(?:to|into) (?:a |this )?different account\b", clause):
+            high_payment |= cite(Tactic.PAYMENT, clause, CueId.ALTERNATE)
+        if _ADVANCE_BENEFIT.search(context) and _ADVANCE_TERMS.search(clause):
+            high_payment |= cite(
+                Tactic.PAYMENT,
+                context,
+                CueId.LOAN,
+                CueId.GRANT,
+                CueId.COMMISSION,
+                CueId.WITHDRAW,
+                CueId.ESCROW,
+                CueId.REFUND,
+                CueId.ADVANCE,
+                CueId.RELEASE,
+                CueId.PROCESSING,
+            )
+        if re.search(r"\b(?:move|wire|transfer|send)\b", payment[0]) and re.search(
+            r"\b(?:safe account|to protect (?:your |the )?(?:money|funds|balance|savings|account))\b",
+            clause,
+        ):
+            high_payment |= cite(
+                Tactic.PAYMENT, clause, CueId.SAFE_ACCOUNT, CueId.PROTECT
+            )
+        if _REFUND.search(context) and re.search(
+            r"\b(?:unlock|claim|release|obtain|receive|processing fee)\b", clause
+        ):
+            high_payment |= cite(Tactic.PAYMENT, context, CueId.REFUND)
+        if _ROLE.search(context) and (
+            _PRESSURE.search(clause)
+            or re.search(r"\b(?:emergency|gift cards?|fine)\b", clause)
+        ):
+            high_payment |= cite(Tactic.IMPERSONATION, context, *_ROLES)
+        if re.match(r"^(?:or |otherwise |else )", following) and _THREAT.search(
+            following
+        ):
+            high_payment |= cite(Tactic.PRESSURE, following, *_THREAT_CUES)
+        if _CONFIDENTIAL.match(following):
+            high_payment |= cite(
+                Tactic.PRESSURE,
+                following,
+                CueId.TELL,
+                CueId.SECRETLY,
+                CueId.CONFIDENTIAL,
+                CueId.QUIET,
+                CueId.BYPASS,
+                CueId.DISCREET,
+            )
+        if _CONFIDENTIAL.search(clause) or threat:
+            high_payment = True
+    elif re.search(r"\b(?:payment|fee)\b", clause):
+        cite(Tactic.PAYMENT, clause, CueId.PAYMENT, CueId.FEE)
+    return high_payment
+
+
+def _access_risk(clause: str, context: str, cite: _Cite) -> bool:
+    """Collect disclosure cues and flag requests to approve a supposed credit."""
+    high_payment = False
+    if _UNTRUSTED_CHANNEL.search(clause):
+        if indirect := _INDIRECT.search(clause):
+            cite(Tactic.DISCLOSURE, indirect[0], _SECRETS[indirect[1]])
+        if re.search(
+            r"\b(?:log in|sign in|verify|authenticate)\b.{0,56}\b(?:password|credentials|passcode|pin)\b",
+            clause,
+        ):
+            cite(
+                Tactic.DISCLOSURE,
+                clause,
+                CueId.SECRET,
+                CueId.LOGIN_INFO,
+                CueId.PASS,
+                CueId.PIN,
+            )
+    if _SENSITIVE.search(clause):
+        if re.search(r"\bremote (?:access|control)\b", clause):
+            cite(Tactic.DISCLOSURE, clause, CueId.ACCESS, CueId.CONTROL)
+        elif re.search(
+            r"\b(?:bank|banking|wallet|otp|payment|pin|password|account)\b", context
+        ):
+            cite(Tactic.DISCLOSURE, clause, CueId.SCREEN)
+    if _APPROVAL.search(clause):
+        if _REFUND.search(context) and re.search(
+            r"\b(?:qr|debit|payment|charge|transfer|request)\b", clause
+        ):
+            high_payment |= cite(
+                Tactic.PAYMENT, clause, CueId.SCAN, CueId.APPROVE, CueId.AUTHORIZE
+            )
+            cite(Tactic.PAYMENT, context, CueId.REFUND, CueId.QR, CueId.DEBIT)
+        elif re.search(
+            r"\b(?:login|sign in|sign-in|authentication)\b", context
+        ) and re.search(
+            r"\b(?:unsolicited|unrequested|unexpected|unknown|wasn't you|didn't request)\b",
+            context,
+        ):
+            cite(Tactic.DISCLOSURE, clause, CueId.APPROVE, CueId.AUTHORIZE)
+    for request in _requests(clause):
+        disclosed = cite(
+            Tactic.DISCLOSURE,
+            request[0],
+            CueId.CODE,
+            CueId.PASSWORD,
+            CueId.BACKUP,
+            CueId.SECURITY_CODE,
+            _SECRETS[request[1]],
+        )
+        if disclosed:
+            cite(
+                Tactic.DISCLOSURE,
+                request[0],
+                CueId.BANKING,
+                CueId.BANK,
+                CueId.CREDIT,
+                CueId.EMAIL,
+                CueId.LOGIN_NOUN,
+                CueId.APP,
+            )
+            cite(Tactic.OTHER, clause, CueId.IDENTITY)
+    return high_payment
 
 
 def classify(masked_text: str) -> Decision:
@@ -157,87 +456,37 @@ def classify(masked_text: str) -> Decision:
     groups: dict[Tactic, list[CueId]] = {t: [] for t in Tactic}
     high_payment = False
 
-    def cite(tactic: Tactic, clause: str, *choices: CueId) -> None:
+    def cite(tactic: Tactic, clause: str, *choices: CueId) -> bool:
         for key in choices:
-            if evidence_pattern(key).search(text) and re.search(
-                rf"(?<!\w){re.escape(TEMPLATES[key].phrase)}(?!\w)", clause
+            if evidence_pattern(key).search(clause) and evidence_pattern(key).search(
+                text
             ):
                 if key not in groups[tactic]:
                     groups[tactic].append(key)
-                return
+                return True
+        return False
 
-    for clause in _positive_segments(text):
-        # Pair pressure only with a demand from this same segment.
+    segments = ["", *_positive_segments(text), ""]
+    for index, clause in enumerate(segments[1:-1], 1):
+        if not clause:
+            continue
+        previous = segments[index - 1][-100:]
+        following = segments[index + 1][:100]
+        context = f"{previous} {clause}"
         threat = _THREAT.search(clause)
         if (
             re.search(r"\b(?:unless you|if you fail to|or else) pay\b", clause)
             and threat
         ):
-            cite(Tactic.PAYMENT, clause, CueId.DEMAND)
-            high_payment = True
-        confidential = re.search(
-            r"\b(?:keep (?:it|this|the payment) (?:a )?(?:secret|quiet|confidential)|in secret|secretly|(?:do not|don't) tell|between us|be discreet)\b",
-            clause,
-        )
-        for request in _REQUEST.finditer(clause):
-            if request[1] == "code" and re.search(
-                r"\b(?:dress|postal|source|discount|promo|zip) code\b", clause
-            ):
-                continue
-            cite(
-                Tactic.DISCLOSURE,
-                request[0],
-                CueId.CODE,
-                CueId.PASSWORD,
-                _SECRETS[request[1]],
-            )
-        payment = _PAY.search(clause)
-        if payment and re.search(
-            r"\b(?:payment received|already paid|fee paid|payment confirmation|payment receipt)\b",
-            payment[0],
-        ):
-            payment = None
-        if payment:
-            cite(Tactic.PAYMENT, payment[0], *_PAYMENT_CUES)
-            if re.search(
-                r"\b(?:interview|job|prize|winnings|lottery|recruitment|reward|hired)\b",
-                clause,
-            ) and re.search(
-                r"\b(?:to|for|before|unlock|claim|secure|advance|registration|processing|requires?|must|deposit)\b",
-                clause,
-            ):
-                high_payment = True
-                cite(
-                    Tactic.PAYMENT,
-                    clause,
-                    CueId.JOB,
-                    CueId.JOB_FEE,
-                    CueId.PRIZE,
-                    CueId.WIN,
-                    CueId.HIRED,
-                    CueId.RECRUIT,
-                    CueId.REWARD,
-                    CueId.LOTTERY,
-                )
-            elif re.search(r"\b(?:parcel|delivery)\b", clause):
-                cite(Tactic.PAYMENT, clause, CueId.PARCEL, CueId.DELIVERY)
-            if confidential or threat:
-                high_payment = True
-        elif re.search(r"\b(?:payment|fee)\b", clause):
-            cite(Tactic.PAYMENT, clause, CueId.PAYMENT, CueId.FEE)
+            high_payment |= cite(Tactic.PAYMENT, clause, CueId.DEMAND)
+        high_payment |= _access_risk(clause, context, cite)
+        high_payment |= _payment_risk(clause, context, following, cite)
         if re.search(r"\b(?:your )?bank (?:account|card|access)\b", clause) and (
             threat or _PRESSURE.search(clause)
         ):
             cite(Tactic.PRESSURE, clause, CueId.ACCOUNT)
         if role := _ROLE.search(clause):
-            cite(
-                Tactic.IMPERSONATION,
-                role[0],
-                CueId.MANAGER,
-                CueId.BOSS,
-                CueId.CEO,
-                CueId.BANK,
-            )
+            cite(Tactic.IMPERSONATION, role[0], *_ROLES)
         if secrecy := _SECRECY.search(clause):
             cite(
                 Tactic.PRESSURE,

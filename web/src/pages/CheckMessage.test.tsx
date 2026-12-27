@@ -9,7 +9,7 @@ const sample = {
   cues: [{id: "otp_disclosure", excerpt: "otp", reason: "The message asks for a code."}],
   verificationStep: "Call a number on your card.",
   uncertainty: "Sender identity is unverified.",
-  rulesVersion: "rules-v1",
+  rulesVersion: "rules-v2",
 };
 const fetchMock = vi.fn<typeof fetch>();
 let root: Root;

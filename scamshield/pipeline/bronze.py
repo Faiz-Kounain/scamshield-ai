@@ -7,6 +7,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from scamshield.core.inputs import decode_json
+
 from .contracts import SyntheticRecord
 
 
@@ -48,11 +50,13 @@ def read_batch(
         for line in stream:
             digest.update(line)
             try:
-                item = SyntheticRecord.model_validate_json(
-                    line, context={"batch_id": batch}
+                item = SyntheticRecord.model_validate(
+                    decode_json(line), context={"batch_id": batch}
                 )
             except ValidationError as exc:
                 yield rejection_code(exc)
+            except (ValueError, RecursionError):
+                yield Rejection.MALFORMED
             else:
                 yield item
     if digest.digest() != checksum:

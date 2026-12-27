@@ -591,6 +591,70 @@ def test_grouped_secrets_absent_from_production_outputs(paths, caplog):
     assert not leaked
 
 
+@pytest.mark.parametrize(
+    "prefix,digits,token",
+    [
+        ("OTP ", "987612", "[CODE]"),
+        ("Call ", "0000000000", "[PHONE]"),
+        ("Account number: ", "000000000000", "[ACCOUNT]"),
+    ],
+)
+def test_identifier_variants_share_one_fingerprint(paths, prefix, digits, token):
+    from scamshield.core.masking import mask_text
+
+    paths.pop("fixture")
+    variants = [digits]
+    for i, sep in enumerate(["\u200b", "\u2013", "\u2060", "\u202f", " - "], 1):
+        value = str(i) * len(digits)
+        variants.append(sep.join(value[j : j + 2] for j in range(0, len(value), 2)))
+    assert all(mask_text(prefix + v) == prefix + token for v in variants)
+    custom_inputs(
+        paths,
+        {
+            "demo-01": [record(1, prefix + variants[0])],
+            "demo-02": [record(i, prefix + v) for i, v in enumerate(variants[1:], 2)],
+        },
+    )
+    build(**paths, through="demo-01")
+    counts, data = build(**paths)
+    assert counts["demo-02"] == BatchCounts(inputs=5, accepted=5, repeats=5)
+    assert data.selections[0].distinct == 1
+    again, replay = build(**paths)
+    assert sum(c.replayed for c in again.values()) == 6
+    assert replay == data
+
+
+def test_ambiguous_bronze_inputs_are_rejected(paths):
+    row = record(1, "ok") | {"batch_id": "demo-01"}
+    duplicate = json.dumps(row)[:-1] + ',"te\\u0078t":"other"}'
+    custom_inputs(
+        paths,
+        {
+            "demo-01": [
+                duplicate.encode(),
+                record(2, "\u200b"),
+                record(3, "OTP 00/00/00"),
+            ]
+        },
+    )
+    counts, _ = build(**paths)
+    assert counts["demo-01"] == BatchCounts(inputs=3, rejected=3)
+
+
+@pytest.mark.parametrize(
+    "column,legacy", [("masking_version", "mask-v1"), ("version", "rules-v1")]
+)
+def test_pre_v2_history_cannot_be_extended(paths, column, legacy):
+    paths.pop("fixture")
+    build(**paths, through="demo-01")
+    before = paths["output"].read_bytes()
+    with closing(sqlite3.connect(paths["database"])) as db, db:
+        db.execute(f"UPDATE batches SET {column} = ?", (legacy,))
+    with pytest.raises(ValueError, match="Rebuild"):
+        build(**paths)
+    assert paths["output"].read_bytes() == before
+
+
 def test_cli_blocks_incompatible_history(paths, monkeypatch, capsys):
     from scamshield.pipeline.build import main
 

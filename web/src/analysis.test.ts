@@ -12,20 +12,40 @@ test("trim first and count code points including combining marks", () => {
   expect(prepare(text + "x").error).toBeTruthy();
 });
 
+test.each(["\u200b\u2060", "\u0301\ufe0f", "\u3164\u2800", "ab\0", "\ud800"])(
+  "reject invisible or invalid text %#", value => expect(prepare(value).error).toBeTruthy()
+);
+
+test("preserve joiners and multilingual letters", () => {
+  const text = "क्\u200dष 👨‍👩‍👧 مرحبا";
+  expect(prepare(text)).toEqual({text, count: Array.from(text).length, error: ""});
+});
+
 const result = {
   band: "High concern",
   cues: [{id:"otp_disclosure", excerpt:"otp", reason:"A code was requested."}],
   verificationStep: "Open the app directly.",
   uncertainty: "Sender unknown.",
-  rulesVersion: "rules-v1",
+  rulesVersion: "rules-v2",
 };
+
+test.each([
+  "different account", "safe account", "card details", "card number",
+  "security code", "security answer", "recovery key", "top up", "processing fee",
+])("accept reviewed v2 phrase ID %s only for v2", id => {
+  const response = { ...result, cues: [{ ...result.cues[0], id }] };
+  expect(validAnalysis(response)).toBe(true);
+  expect(validAnalysis({ ...response, rulesVersion: "contract-v1" })).toBe(false);
+});
 
 test.each([
   null, {}, [], { ...result, band: "Safe" }, { ...result, cues: [] },
   { ...result, cues: [null] }, { ...result, cues: [...result.cues, ...result.cues] },
+  { ...result, cues: [{ ...result.cues[0], id: "unreviewed phrase" }] },
   { ...result, cues: [{...result.cues[0], excerpt: "a".repeat(121)}] },
   { ...result, uncertainty: " " }, { ...result, verificationStep: 5 },
   { ...result, rulesVersion: "unsupported" },
+  { ...result, rulesVersion: "rules-v1" },
 ])("reject incompatible response %#", data => {
   expect(validAnalysis(data)).toBe(false);
 });

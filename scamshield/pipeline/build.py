@@ -7,6 +7,8 @@ from contextlib import closing, suppress
 from dataclasses import asdict
 from pathlib import Path
 
+from scamshield.core.inputs import decode_json
+
 from .classification import (
     FIXTURE_VERSION,
     Classifier,
@@ -52,10 +54,10 @@ def build(
     if type(fixture) is not bool:
         raise ValueError("Invalid classifier mode")
     if fixture:
-        database = database or Path("build/silver.fixture.sqlite3")
+        database = database or Path("build/silver.fixture.v2.sqlite3")
         output = output or Path("build/analytics.fixture.json")
     else:
-        database = database or Path("build/silver.production.sqlite3")
+        database = database or Path("build/silver.production.v2.sqlite3")
         output = output or Path("build/analytics.json")
     error: Exception = RuntimeError("Classification failed or build interrupted.")
     # Unexpected adapter failures may contain message text. Expose fixed errors only.
@@ -87,7 +89,7 @@ def _build(
 ) -> tuple[dict[str, BatchCounts], GoldSnapshot]:
     manifest_path = input_dir / "manifest.json"
     original_manifest = manifest_path.read_bytes()
-    manifest = SyntheticManifest.model_validate_json(original_manifest)
+    manifest = SyntheticManifest.model_validate(decode_json(original_manifest))
     batches = manifest.batches
     if input_dir.resolve() == DEMO_DIR and batches != ("demo-01", "demo-02"):
         raise ValueError("Unexpected fixture manifest")

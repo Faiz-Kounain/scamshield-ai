@@ -58,7 +58,7 @@ function selection(value: unknown): value is Selection {
 
 export function validSnapshot(value: unknown): value is Snapshot {
   if (!object(value) || value.synthetic !== true || value.classifier_mode !== "production"
-    || value.production_ready !== true || value.schema_version !== "2" || value.rules_version !== "rules-v1"
+    || value.production_ready !== true || value.schema_version !== "2" || value.rules_version !== "rules-v2"
     || !Array.isArray(value.batches) || !value.batches.length
     || !value.batches.every(b => typeof b === "string" && /^demo-[0-9]{2}$/.test(b))
     || new Set(value.batches).size !== value.batches.length

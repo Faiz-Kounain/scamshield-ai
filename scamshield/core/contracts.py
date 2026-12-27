@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -14,6 +15,7 @@ from pydantic import (
 )
 
 from .cues import CHECK, TEMPLATES, UNCERTAINTY, CueId, evidence_pattern
+from .inputs import visible_message
 from .masking import mask_text
 
 MAX_BODY_BYTES = 32 * 1024
@@ -23,6 +25,7 @@ Message = Annotated[
     StringConstraints(
         strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_LENGTH
     ),
+    AfterValidator(visible_message),
 ]
 ShortText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)
@@ -87,16 +90,66 @@ def _masked_message(request: AnalysisRequest) -> str:
 
 
 def guidance(ids: tuple[CueId, ...]) -> str:
+    # A request for an access secret takes precedence over unrelated pressure.
+    if ids and ids[0] in {
+        CueId.PASSWORD,
+        CueId.SECRET,
+        CueId.PASS,
+        CueId.LOGIN_INFO,
+        CueId.PIN,
+        CueId.TOKEN,
+        CueId.OTP,
+        CueId.CODE,
+        CueId.CODES,
+        CueId.CVV,
+        CueId.ACCESS,
+        CueId.CONTROL,
+        CueId.SCREEN,
+        CueId.BACKUP,
+        CueId.RECOVERY,
+        CueId.SECURITY_CODE,
+        CueId.SECURITY_ANSWER,
+        CueId.CARD_DETAILS,
+        CueId.CARD_NUMBER,
+        CueId.RECOVERY_KEY,
+    }:
+        for key in (
+            CueId.CVV,
+            CueId.BANKING,
+            CueId.BANK,
+            CueId.CREDIT,
+            CueId.EMAIL,
+            CueId.LOGIN_NOUN,
+            CueId.APP,
+        ):
+            if key in ids:
+                return TEMPLATES[key].action
+        if ids[0] == CueId.SECRET:
+            return TEMPLATES[CueId.PASSWORD].action
+        return TEMPLATES[ids[0]].action
     for key in (
+        CueId.PROTECT,
+        CueId.SAFE_ACCOUNT,
         CueId.JOB,
         CueId.JOB_FEE,
         CueId.HIRED,
         CueId.RECRUIT,
+        CueId.OFFER,
+        CueId.RECRUITER,
         CueId.GIFT,
         CueId.CARDS,
         CueId.CARD,
         CueId.PARCEL,
         CueId.DELIVERY,
+        CueId.COURIER,
+        CueId.SHIPPING,
+        CueId.NEW_NUMBER,
+        CueId.IMPERSONATION,
+        CueId.RELATIVE,
+        CueId.DIRECTOR,
+        CueId.CEO,
+        CueId.MANAGER,
+        CueId.BOSS,
         CueId.BANK,
         CueId.ACCOUNT,
         CueId.FROZEN,
@@ -107,15 +160,13 @@ def guidance(ids: tuple[CueId, ...]) -> str:
     ):
         if key in ids:
             return TEMPLATES[key].action
-    if ids and ids[0] == CueId.SECRET:
-        return TEMPLATES[CueId.PASSWORD].action
     return TEMPLATES[ids[0]].action if ids else CHECK
 
 
 class AnalysisResult(VerificationGuidance):
     band: RiskBand
     cues: tuple[SuspiciousCue, ...]
-    rules_version: Literal["contract-v1", "rules-v1"] = Field(alias="rulesVersion")
+    rules_version: Literal["contract-v1", "rules-v2"] = Field(alias="rulesVersion")
 
     @model_validator(mode="after")
     def require_evidence(self, info: ValidationInfo) -> Self:
@@ -152,7 +203,7 @@ def analyze_request(
     request: AnalysisRequest,
     classify: Callable[[str], tuple[RiskBand, tuple[CueId, ...]]],
     *,
-    rules_version: Literal["contract-v1", "rules-v1"] = "contract-v1",
+    rules_version: Literal["contract-v1", "rules-v2"] = "contract-v1",
 ) -> AnalysisResult:
     """Only accept reviewed cue IDs across the detector boundary."""
     # Discard arbitrary detector errors and validation details before raising.

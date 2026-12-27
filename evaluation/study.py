@@ -66,9 +66,22 @@ def audit(results: list[AnalysisResult]) -> dict[str, int]:
     }
 
 
-def score(path: Path, checksum: str) -> dict:
-    if checksum != STUDY:
-        raise ValueError("Unknown freeze")
+def candidate_digest() -> str:
+    """Identify an uncommitted comparison candidate, including its scoring code."""
+    digest = sha256()
+    for package in ("scamshield", "evaluation"):
+        for source in sorted((ROOT / package).rglob("*.py")):
+            relative = source.relative_to(ROOT).as_posix()
+            content = source.read_bytes().replace(b"\r\n", b"\n")
+            digest.update(relative.encode() + b"\0" + sha256(content).digest())
+    return digest.hexdigest()
+
+
+def locked_candidate(comparison: str | None) -> str:
+    if comparison is not None:
+        if candidate_digest() != comparison:
+            raise ValueError("Comparison candidate changed")
+        return "sha256:" + comparison
     subprocess.run(
         [
             "git",
@@ -82,6 +95,13 @@ def score(path: Path, checksum: str) -> dict:
         cwd=ROOT,
         check=True,
     )
+    return CANDIDATE
+
+
+def score(path: Path, checksum: str, comparison: str | None = None) -> dict:
+    if checksum != STUDY:
+        raise ValueError("Unknown freeze")
+    candidate = locked_candidate(comparison)
     data = json.loads(frozen(path, checksum))
     primary = Bundle.model_validate_json(
         frozen(path.with_name("primary.json"), PRIMARY)
@@ -109,8 +129,11 @@ def score(path: Path, checksum: str) -> dict:
         totals = {b.value: sum(row[b] for row in counts.values()) for b in RiskBand}
         return {"by_truth": counts, "by_band": totals, "binary": binary(counts)}
 
+    if comparison is not None and candidate_digest() != comparison:
+        raise ValueError("Comparison candidate changed during scoring")
     return {
-        "candidate": CANDIDATE,
+        "candidate": candidate,
+        **({"comparison_only": True} if comparison is not None else {}),
         "rules": RULES_VERSION,
         "masking": MASKING_VERSION,
         "version": data["version"],
@@ -142,9 +165,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", type=Path)
     parser.add_argument("--sha256", required=True)
+    parser.add_argument(
+        "--comparison-sha256",
+        help="Previously recorded source digest for a diagnostic replay only",
+    )
     args = parser.parse_args()
     try:
-        result = score(args.study, args.sha256)
+        result = score(args.study, args.sha256, args.comparison_sha256)
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError):
         parser.error("Check the locked candidate and both original private files")
     print(json.dumps(result, indent=2))

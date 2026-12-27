@@ -2,7 +2,7 @@
 
 import pytest
 
-from evaluation.study import binary, frozen
+from evaluation.study import binary, candidate_digest, frozen, locked_candidate
 from scamshield.core.contracts import RiskBand
 
 
@@ -41,3 +41,17 @@ def test_freeze_rejects_changed_bytes(tmp_path, monkeypatch):
     path.write_bytes(b"")
     with pytest.raises(ValueError, match="checksum"):
         frozen(path, "0" * 64)
+
+
+def test_comparison_requires_exact_revised_source(tmp_path, monkeypatch):
+    monkeypatch.setattr("evaluation.study.ROOT", tmp_path)
+    core = tmp_path / "scamshield"
+    core.mkdir()
+    module = core / "example.py"
+    module.write_bytes(b"revision=1\r\n")
+    digest = candidate_digest()
+    module.write_bytes(b"revision=1\n")
+    assert locked_candidate(digest) == "sha256:" + digest
+    module.write_bytes(b"revision=2\n")
+    with pytest.raises(ValueError, match="changed"):
+        locked_candidate(digest)

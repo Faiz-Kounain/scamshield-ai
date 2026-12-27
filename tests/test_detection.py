@@ -89,3 +89,74 @@ def test_private_request():
     assert not re.search(
         r"safe|definitely|guarantee", result.model_dump_json(), re.IGNORECASE
     )
+
+
+@pytest.mark.parametrize(
+    ("message", "action"),
+    [
+        ("Your security desk says a PIN is required via SMS to proceed", "bank card"),
+        ("For identity restoration disclose the recovery key to us", "official app"),
+        (
+            "Sign in at https://studio.invalid with your password for free cloud space",
+            "app",
+        ),
+        ("Scholarship grant approved. Pay an upfront fee to claim it", "trust"),
+        ("Move your balance to a safe account until the audit ends", "bank card"),
+        ("Escrow notice: top up the wallet to release funds", "trust"),
+        ("Read back your credit card CVV to unlock lounge access", "bank card"),
+        ("Please give us remote access for keyboard repair", "official app"),
+        (
+            "This is your recruiter. Please pay a joining fee for the design studio",
+            "campus",
+        ),
+        ("Shipping update: pay the customs charge into a private account", "retailer"),
+        ("Your director here. Transfer funds urgently for the conference", "directory"),
+        ("Conference refund: please scan the QR to receive money", "trust"),
+        ("Wire this month's rent into a different account by noon", "trust"),
+        ("Paste the cloud backup code into our help form", "official app"),
+        ("Please send your email credentials over chat", "official app"),
+        ("Transfer your pension to my personal account during the audit", "trust"),
+        ("Pay the annual fee, or your archive will be deleted", "trust"),
+        (
+            "Is it safe to share an OTP? Instead, give me your app passcode",
+            "official app",
+        ),
+    ],
+)
+def test_development_requests(message, action):
+    result = analyze(AnalysisRequest(text=message))
+    assert result.band == RiskBand.HIGH
+    assert action in result.verification_step
+    assert result.cues and result.uncertainty
+    assert all(c.excerpt in message.lower() for c in result.cues)
+    assert classify(mask_text(message)).cue_ids == tuple(c.id for c in result.cues)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Security lesson: why should you never tell anyone a PIN?",
+        "Practice question: should we send the code over email?",
+        "Enter your password in your own bookmarked portal.",
+        "This is your director. The new studio opens at noon.",
+        "Annual subscription payment received. Your old mailbox is closed.",
+        "Please transfer money to your personal account for budgeting.",
+        "Never enable remote access when a stranger calls.",
+        "Pay the shipping charge at the collection counter.",
+        "Do not scan a QR to receive money.",
+        "The offer includes free lunch. Please pay your parking fee at reception.",
+        "Your order was cancelled. A refund will be sent automatically.",
+        "New number for the help desk. Pay attention to opening hours.",
+        "Before the job interview please pay the parking fee at the gate.",
+        "Please share your screen for the slide presentation.",
+        "Read the code of conduct before class.",
+        "A password is required on your own PC after restart.",
+        "Never provide your card number by chat.",
+        "Your loan processing fee was waived last Tuesday.",
+        "The committee approved a grant for travel. Pay the rail fee at the station.",
+        "Quiz: would you send your passcode in an email?",
+        "Security lesson: never share your login details during a call.",
+    ],
+)
+def test_development_context_controls(message):
+    assert analyze(AnalysisRequest(text=message)).band != RiskBand.HIGH

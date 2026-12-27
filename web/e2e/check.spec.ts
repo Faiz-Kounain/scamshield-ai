@@ -26,7 +26,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
   await expect(page.locator("mark")).toHaveText("otp");
   await expect(page.locator(".step")).toContainText("bank card");
-  await expect(page.locator(".result")).toContainText("rules-v1");
+  await expect(page.locator(".result")).toContainText("rules-v2");
   await fits(page);
   await page.getByText("India reporting options").click();
   await expect(page.locator("#reporting")).toBeFocused();
@@ -37,6 +37,15 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(editor).toHaveValue("");
   await expect(editor).toBeFocused();
   await expect(page.locator(".result")).toHaveCount(0);
+});
+
+test("v2 multiword evidence reaches the checker with guidance", async ({ page }) => {
+  await page.getByLabel("Your message").fill("Move your balance to a safe account until the audit ends");
+  await page.getByRole("button", { name: "Analyze message" }).click();
+  await expect(page.getByRole("heading", { name: "High concern" })).toBeFocused();
+  await expect(page.locator("mark", { hasText: "safe account" })).toBeVisible();
+  await expect(page.locator(".step")).toContainText("bank card");
+  await fits(page);
 });
 
 test("synthetic samples, weak evidence and navigation", async ({page}) => {

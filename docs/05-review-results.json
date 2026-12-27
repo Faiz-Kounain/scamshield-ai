@@ -1,0 +1,302 @@
+{
+  "candidate": "sha256:003f82b2d35279e0f59c38ee9e6cf79fd03092bb35a0de3c5db93afce8c142b7",
+  "comparison_only": true,
+  "rules": "rules-v2",
+  "masking": "mask-v2",
+  "version": "int013-v1",
+  "study_sha256": "385922137463a004de3126ed4388a64f53bf290d3da436d03b7690648cf47643",
+  "primary_sha256": "d5c723d5a327e65664a8d668259458a2d3bad46ad50b4472c3e19c20204d6041",
+  "synthetic_only": true,
+  "positive_band": "High concern",
+  "excluded_from_binary": [
+    "ambiguous"
+  ],
+  "families": 108,
+  "overall": {
+    "by_truth": {
+      "scam": {
+        "High concern": 18,
+        "Verify first": 10,
+        "Insufficient context": 14
+      },
+      "legitimate": {
+        "High concern": 0,
+        "Verify first": 10,
+        "Insufficient context": 32
+      },
+      "ambiguous": {
+        "High concern": 0,
+        "Verify first": 6,
+        "Insufficient context": 18
+      }
+    },
+    "by_band": {
+      "High concern": 18,
+      "Verify first": 26,
+      "Insufficient context": 64
+    },
+    "binary": {
+      "n": 84,
+      "tp": 18,
+      "fp": 0,
+      "fn": 24,
+      "tn": 42,
+      "precision": 1,
+      "recall": 0.42857142857142855,
+      "f1": 0.6,
+      "accuracy": 0.7142857142857143
+    }
+  },
+  "guidance": {
+    "n": 108,
+    "reviewed_action": 108,
+    "generic_action": 89,
+    "explicit_uncertainty": 108,
+    "high_without_evidence": 0
+  },
+  "by_category": {
+    "banking": {
+      "by_truth": {
+        "scam": {
+          "High concern": 3,
+          "Verify first": 2,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 1,
+          "Insufficient context": 6
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 1,
+          "Insufficient context": 3
+        }
+      },
+      "by_band": {
+        "High concern": 3,
+        "Verify first": 4,
+        "Insufficient context": 11
+      },
+      "binary": {
+        "n": 14,
+        "tp": 3,
+        "fp": 0,
+        "fn": 4,
+        "tn": 7,
+        "precision": 1,
+        "recall": 0.42857142857142855,
+        "f1": 0.6,
+        "accuracy": 0.7142857142857143
+      }
+    },
+    "credentials": {
+      "by_truth": {
+        "scam": {
+          "High concern": 4,
+          "Verify first": 0,
+          "Insufficient context": 3
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 1,
+          "Insufficient context": 6
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 2,
+          "Insufficient context": 2
+        }
+      },
+      "by_band": {
+        "High concern": 4,
+        "Verify first": 3,
+        "Insufficient context": 11
+      },
+      "binary": {
+        "n": 14,
+        "tp": 4,
+        "fp": 0,
+        "fn": 3,
+        "tn": 7,
+        "precision": 1,
+        "recall": 0.5714285714285714,
+        "f1": 0.7272727272727273,
+        "accuracy": 0.7857142857142857
+      }
+    },
+    "delivery": {
+      "by_truth": {
+        "scam": {
+          "High concern": 4,
+          "Verify first": 1,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 2,
+          "Insufficient context": 5
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 4
+        }
+      },
+      "by_band": {
+        "High concern": 4,
+        "Verify first": 3,
+        "Insufficient context": 11
+      },
+      "binary": {
+        "n": 14,
+        "tp": 4,
+        "fp": 0,
+        "fn": 3,
+        "tn": 7,
+        "precision": 1,
+        "recall": 0.5714285714285714,
+        "f1": 0.7272727272727273,
+        "accuracy": 0.7857142857142857
+      }
+    },
+    "impersonation": {
+      "by_truth": {
+        "scam": {
+          "High concern": 3,
+          "Verify first": 1,
+          "Insufficient context": 3
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 2,
+          "Insufficient context": 5
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 2,
+          "Insufficient context": 2
+        }
+      },
+      "by_band": {
+        "High concern": 3,
+        "Verify first": 5,
+        "Insufficient context": 10
+      },
+      "binary": {
+        "n": 14,
+        "tp": 3,
+        "fp": 0,
+        "fn": 4,
+        "tn": 7,
+        "precision": 1,
+        "recall": 0.42857142857142855,
+        "f1": 0.6,
+        "accuracy": 0.7142857142857143
+      }
+    },
+    "job": {
+      "by_truth": {
+        "scam": {
+          "High concern": 2,
+          "Verify first": 3,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 1,
+          "Insufficient context": 6
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 4
+        }
+      },
+      "by_band": {
+        "High concern": 2,
+        "Verify first": 4,
+        "Insufficient context": 12
+      },
+      "binary": {
+        "n": 14,
+        "tp": 2,
+        "fp": 0,
+        "fn": 5,
+        "tn": 7,
+        "precision": 1,
+        "recall": 0.2857142857142857,
+        "f1": 0.4444444444444444,
+        "accuracy": 0.6428571428571429
+      }
+    },
+    "payment": {
+      "by_truth": {
+        "scam": {
+          "High concern": 2,
+          "Verify first": 3,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 3,
+          "Insufficient context": 4
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 1,
+          "Insufficient context": 3
+        }
+      },
+      "by_band": {
+        "High concern": 2,
+        "Verify first": 7,
+        "Insufficient context": 9
+      },
+      "binary": {
+        "n": 14,
+        "tp": 2,
+        "fp": 0,
+        "fn": 5,
+        "tn": 7,
+        "precision": 1,
+        "recall": 0.2857142857142857,
+        "f1": 0.4444444444444444,
+        "accuracy": 0.6428571428571429
+      }
+    }
+  },
+  "primary": {
+    "by_truth": {
+      "scam": {
+        "High concern": 9,
+        "Verify first": 6,
+        "Insufficient context": 5
+      },
+      "legitimate": {
+        "High concern": 0,
+        "Verify first": 8,
+        "Insufficient context": 12
+      }
+    },
+    "binary": {
+      "n": 40,
+      "tp": 9,
+      "fp": 0,
+      "fn": 11,
+      "tn": 20,
+      "precision": 1,
+      "recall": 0.45,
+      "f1": 0.6206896551724138,
+      "accuracy": 0.725
+    },
+    "guidance": {
+      "n": 40,
+      "reviewed_action": 40,
+      "generic_action": 32,
+      "explicit_uncertainty": 40,
+      "high_without_evidence": 0
+    },
+    "detection_gate_passed": false
+  }
+}

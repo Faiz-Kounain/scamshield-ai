@@ -180,3 +180,64 @@ def test_invalid_unicode_is_sanitized(invalid, caplog):
     )
     assert status == 400 and result == {"detail": "Malformed JSON."}
     assert "unicode-seed" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"text":"duplicate-seed","text":"ok"}',
+        b'{"text":"ok","te\\u0078t":"duplicate-seed"}',
+        b'{"text":"ok","nested":{"x":1,"x":2}}',
+        b'{"text":NaN}',
+    ],
+)
+def test_strict_json(body, caplog, monkeypatch):
+    def unexpected(_):
+        pytest.fail("Invalid JSON reached detection")
+
+    monkeypatch.setattr(main, "analyze", unexpected)
+    status, result, _ = post(main.create_app(), body[:9], body[9:])
+    assert status == 400 and result == {"detail": "Malformed JSON."}
+    assert "duplicate-seed" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "value", ["\u200b\u200e", "\u00ad\ufeff", "\u0301\ufe0f", "\u3164\u2800", "a\x00"]
+)
+def test_invisible_and_control_input(value):
+    assert post(main.create_app(), payload(value))[0] == 422
+
+
+@pytest.mark.parametrize("value", ["क्\u200dष", "شُكرًا", "👨‍👩‍👧", "カフェ\nहिंदी"])
+def test_preserve_multilingual_input(value, monkeypatch):
+    original = main.analyze
+    seen = []
+
+    def observe(request):
+        seen.append(request.text == value)
+        return original(request)
+
+    monkeypatch.setattr(main, "analyze", observe)
+    assert post(main.create_app(), payload(value))[0] == 200
+    assert seen == [True]
+
+
+@pytest.mark.parametrize("sep", ["\u200b", "\u2013", "\ufe0f", "\u2066", "\u200d"])
+def test_disguised_otp_stays_out_of_live_results(sep, caplog, monkeypatch):
+    from scamshield.core import detection
+
+    original = detection.classify
+    masked = []
+
+    def observe(text):
+        masked.append("[CODE]" in text and not any(c.isdigit() for c in text))
+        return original(text)
+
+    monkeypatch.setattr(detection, "classify", observe)
+    seed = sep.join(("01", "02", "03"))
+    status, result, _ = post(
+        main.create_app(), payload("Share your OTP " + seed + " with the help desk")
+    )
+    assert status == 200 and result["band"] == "High concern"
+    assert masked == [True]
+    assert seed not in str(result) + caplog.text
