@@ -112,6 +112,7 @@ def guidance(ids: tuple[CueId, ...]) -> str:
         CueId.CARD_DETAILS,
         CueId.CARD_NUMBER,
         CueId.RECOVERY_KEY,
+        CueId.PAIRING,
     }:
         for key in (
             CueId.CVV,
@@ -130,6 +131,21 @@ def guidance(ids: tuple[CueId, ...]) -> str:
     for key in (
         CueId.PROTECT,
         CueId.SAFE_ACCOUNT,
+        CueId.COLLECT,
+        CueId.PAY_YOU,
+        CueId.RECEIVE,
+        CueId.REIMBURSE,
+        CueId.CASHBACK,
+        CueId.APPOINTMENT,
+        CueId.ONBOARDING,
+        CueId.APPRENTICE,
+        CueId.INTERNSHIP,
+        CueId.HIRING,
+        CueId.ROLE,
+        CueId.POSITION,
+        CueId.TRAINEE,
+        CueId.WORK,
+        CueId.TASKS,
         CueId.JOB,
         CueId.JOB_FEE,
         CueId.HIRED,
@@ -166,7 +182,7 @@ def guidance(ids: tuple[CueId, ...]) -> str:
 class AnalysisResult(VerificationGuidance):
     band: RiskBand
     cues: tuple[SuspiciousCue, ...]
-    rules_version: Literal["contract-v1", "rules-v2"] = Field(alias="rulesVersion")
+    rules_version: Literal["contract-v1", "rules-v3"] = Field(alias="rulesVersion")
 
     @model_validator(mode="after")
     def require_evidence(self, info: ValidationInfo) -> Self:
@@ -203,7 +219,7 @@ def analyze_request(
     request: AnalysisRequest,
     classify: Callable[[str], tuple[RiskBand, tuple[CueId, ...]]],
     *,
-    rules_version: Literal["contract-v1", "rules-v2"] = "contract-v1",
+    rules_version: Literal["contract-v1", "rules-v3"] = "contract-v1",
 ) -> AnalysisResult:
     """Only accept reviewed cue IDs across the detector boundary."""
     # Discard arbitrary detector errors and validation details before raising.

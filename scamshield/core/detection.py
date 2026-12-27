@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator
 from typing import NamedTuple, Protocol
 
+from .conditions import financial_condition, incidental_cost
 from .contracts import (
     AnalysisRequest,
     AnalysisResult,
@@ -26,15 +27,17 @@ _BOUNDARY = re.compile(r"[.!?;\n]+|,\s*|\b(?:but|however|instead|then|and)\b")
 _WARNING = re.compile(
     r"\b(?:never|not|no need to|avoid|don['’]?t|won['’]?t|cannot|can['’]?t|"
     r"beware|warning|scam example|fraud alert|scammers?|fraudsters?|"
-    r"no legitimate|no bank|no company|no employer|no recruiter|should refuse|is a scam|is fraudulent|refuse to|no one|no payment|no fee|would never)\b"
+    r"no legitimate|no bank|no company|no employer|no recruiter|should refuse|is a scam|is fraudulent|refuse to|no one|"
+    r"no (?:upfront |registration |processing |joining )?(?:payment|fees?|charge|purchase|bond|deposit)|would never)\b"
 )
 _REQUEST = re.compile(
     r"\b(?:send|share|give|provide|tell|forward|reveal|disclose|confirm|supply|send over|type|tell me|hand over|"
     r"reply(?: with)?|text|message|read(?: out| back)?|enter|submit|paste|dictate|"
     r"upload|post|provide us with|what(?:'s| is)|i need)"
-    r" (?:me |us |to me |to us )?(?:all |both )?(?:the |your |my |this |a |an |our |their )?"
+    r" (?:(?:the |our )?(?:agent|operator|courier|technician|representative|caller|driver) |me |us |to me |to us )?"
+    r"(?:all |both )?(?:the |your |my |this |a |an |our |their )?"
     r"(?:(?:bank|account|login|upi|atm|email|verification|one[- ]time|security|access|debit card|credit card|"
-    r"temporary|reset|authentication|authenticator|sms|mail|online|banking|card|recovery|backup|new|current|app|portal|user|device|cloud) ){0,3}"
+    r"temporary|reset|authentication|authenticator|sms|mail|online|banking|card|recovery|backup|new|current|app|portal|user|device|cloud|pairing) ){0,3}"
     r"(otp|code|codes|password|pin|credentials|passcode|cvv|recovery phrase|recovery key|security answer|card details|card number)\b"
 )
 _SECRETS = {
@@ -59,6 +62,14 @@ _INDIRECT = re.compile(
 _UNTRUSTED_CHANNEL = re.compile(
     r"\[url\]|\b(?:via (?:chat|email|text|sms)|by (?:chat|email|sms|phone)|in (?:this |the )?(?:reply|chat)|"
     r"to (?:our|the) agent|to (?:me|us)|reply here|on (?:this|the) link)\b"
+)
+_CHANNEL_DISCLOSURE = re.compile(
+    r"\b(?:send|share|paste|text|forward|submit|reply with)\b (?:your|the)(?: [\w-]+){0,3}"
+    r" (password|passcode|otp|pin|cvv|credentials)\b"
+)
+_PUBLIC_MATERIAL = re.compile(
+    r" (?:policy|rules|reset link|reset email|instructions|guidelines|requirements|"
+    r"manager|training|format|template|of conduct|of practice|of ethics)\b"
 )
 _PAY = re.compile(
     r"\b(?:pay(?! (?:attention|respects|day)\b)|transfer|send|wire|remit|buy|purchase|move|forward|route|deposit|redirect|recharge|prepay|top up|"
@@ -116,7 +127,7 @@ _SENSITIVE = re.compile(
     r"\b(?:allow|enable|install|give|grant|start|share|turn on)\b.{0,35}\b"
     r"(?:remote (?:access|control)|screen sharing|your screen)\b"
 )
-_APPROVAL = re.compile(r"\b(?:approve|authorize|scan)\b")
+_APPROVAL = re.compile(r"\b(?:approve|authorize)\b")
 _REFUND = re.compile(
     r"\b(?:refund|cashback|reimbursement|receive (?:a |your |the )?(?:money|payment|funds))\b"
 )
@@ -127,9 +138,6 @@ _CONFIDENTIAL = re.compile(
 _PAYMENT_NOTICE = re.compile(
     r"\b(?:payment received|already paid|fee paid|payment confirmation|payment receipt|"
     r"proof of payment|copy of (?:the |your )?(?:invoice|bill|payment))\b"
-)
-_UNRELATED_EXPENSE = re.compile(
-    r"\b(?:parking|cafeteria|lunch|bus|rail|meal|taxi|canteen) (?:fees?|bill|charge|money)\b"
 )
 _LINK = re.compile(
     r"\b(?:click|tap|visit|open|follow|log in|sign in|verify|use|update)\b.{0,48}(?:\blink\b|https?://|www\.|\[url\])"
@@ -260,9 +268,7 @@ def _requests(clause: str) -> Iterator[re.Match[str]]:
     for request in _REQUEST.finditer(clause):
         if _local_entry(clause, request):
             continue
-        if request[1] == "code" and re.match(
-            r" of (?:conduct|practice|ethics)\b", clause[request.end() :]
-        ):
+        if _PUBLIC_MATERIAL.match(clause[request.end() :]):
             continue
         yield request
 
@@ -279,17 +285,18 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
     if payment and _PAYMENT_NOTICE.search(clause):
         payment = None
     if payment and cite(Tactic.PAYMENT, payment[0], *_PAYMENT_CUES):
-        # Only link adjacent hiring context to an actual up-front charge.
+        # Adjacent offers require a conditional link in financial_condition.
+        # Here a role and an up-front charge must share one clause.
         job_context = (
-            not _UNRELATED_EXPENSE.search(clause)
-            and _JOB.search(context)
+            not incidental_cost(clause)
+            and _JOB.search(clause)
             and re.search(
                 r"\b(?:fee|fees|deposit|registration|advance|joining|upfront|processing)\b",
                 clause,
             )
         )
         if job_context or (
-            not _UNRELATED_EXPENSE.search(clause)
+            not incidental_cost(clause)
             and re.search(
                 r"\b(?:interview|job|prize|winnings|lottery|recruitment|reward|hired)\b",
                 clause,
@@ -301,7 +308,7 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
         ):
             high_payment |= cite(
                 Tactic.PAYMENT,
-                context if job_context else clause,
+                clause,
                 CueId.JOB,
                 CueId.JOB_FEE,
                 CueId.PRIZE,
@@ -382,10 +389,13 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
     return high_payment
 
 
-def _access_risk(clause: str, context: str, cite: _Cite) -> bool:
-    """Collect disclosure cues and flag requests to approve a supposed credit."""
-    high_payment = False
+def _access_risk(clause: str, context: str, cite: _Cite) -> None:
+    """Collect explicit disclosure cues, including a request referring back to a secret."""
     if _UNTRUSTED_CHANNEL.search(clause):
+        if (
+            direct := _CHANNEL_DISCLOSURE.search(clause)
+        ) and not _PUBLIC_MATERIAL.match(clause[direct.end() :]):
+            cite(Tactic.DISCLOSURE, direct[0], _SECRETS[direct[1]])
         if indirect := _INDIRECT.search(clause):
             cite(Tactic.DISCLOSURE, indirect[0], _SECRETS[indirect[1]])
         if re.search(
@@ -407,21 +417,31 @@ def _access_risk(clause: str, context: str, cite: _Cite) -> bool:
             r"\b(?:bank|banking|wallet|otp|payment|pin|password|account)\b", context
         ):
             cite(Tactic.DISCLOSURE, clause, CueId.SCREEN)
-    if _APPROVAL.search(clause):
-        if _REFUND.search(context) and re.search(
-            r"\b(?:qr|debit|payment|charge|transfer|request)\b", clause
-        ):
-            high_payment |= cite(
-                Tactic.PAYMENT, clause, CueId.SCAN, CueId.APPROVE, CueId.AUTHORIZE
-            )
-            cite(Tactic.PAYMENT, context, CueId.REFUND, CueId.QR, CueId.DEBIT)
-        elif re.search(
-            r"\b(?:login|sign in|sign-in|authentication)\b", context
-        ) and re.search(
+    if (
+        _APPROVAL.search(clause)
+        and re.search(r"\b(?:login|sign in|sign-in|authentication)\b", context)
+        and re.search(
             r"\b(?:unsolicited|unrequested|unexpected|unknown|wasn't you|didn't request)\b",
             context,
-        ):
-            cite(Tactic.DISCLOSURE, clause, CueId.APPROVE, CueId.AUTHORIZE)
+        )
+    ):
+        cite(Tactic.DISCLOSURE, clause, CueId.APPROVE, CueId.AUTHORIZE)
+    if re.search(
+        r"\b(?:send|share|forward|text|give|read) (?:it|that) (?:to|with|by|via|in)\b",
+        clause,
+    ) and (
+        secret := re.search(
+            r"\b(?:need|needs|require|requires|confirm|verify)\b.{0,36}\b(password|otp|pin|cvv|passcode|credentials)\b",
+            context,
+        )
+    ):
+        cite(Tactic.DISCLOSURE, secret[0], _SECRETS[secret[1]])
+    # Require an explicit recipient and request, and respect local negation.
+    if not re.search(r"नहीं|मत |कभी|न भेज|न बता", clause) and re.search(
+        r"\b(?:otp|pin|cvv)\b.{0,22}(?:मुझे|हमें|हमको|मुझको) +(भेजें|बताएं)(?=\s|$|।)", clause
+    ):
+        cite(Tactic.DISCLOSURE, clause, CueId.OTP, CueId.PIN, CueId.CVV)
+        cite(Tactic.DISCLOSURE, clause, CueId.HINDI_SEND, CueId.HINDI_TELL)
     for request in _requests(clause):
         disclosed = cite(
             Tactic.DISCLOSURE,
@@ -430,6 +450,7 @@ def _access_risk(clause: str, context: str, cite: _Cite) -> bool:
             CueId.PASSWORD,
             CueId.BACKUP,
             CueId.SECURITY_CODE,
+            CueId.PAIRING,
             _SECRETS[request[1]],
         )
         if disclosed:
@@ -444,7 +465,6 @@ def _access_risk(clause: str, context: str, cite: _Cite) -> bool:
                 CueId.APP,
             )
             cite(Tactic.OTHER, clause, CueId.IDENTITY)
-    return high_payment
 
 
 def classify(masked_text: str) -> Decision:
@@ -479,7 +499,12 @@ def classify(masked_text: str) -> Decision:
             and threat
         ):
             high_payment |= cite(Tactic.PAYMENT, clause, CueId.DEMAND)
-        high_payment |= _access_risk(clause, context, cite)
+        _access_risk(clause, context, cite)
+        condition = financial_condition(clause, previous, following)
+        if condition and all(evidence_pattern(key).search(text) for key in condition):
+            for key in condition:
+                cite(Tactic.PAYMENT, text, key)
+            high_payment = True
         high_payment |= _payment_risk(clause, context, following, cite)
         if re.search(r"\b(?:your )?bank (?:account|card|access)\b", clause) and (
             threat or _PRESSURE.search(clause)
@@ -521,25 +546,21 @@ def classify(masked_text: str) -> Decision:
     high = bool(groups[Tactic.DISCLOSURE]) or (
         high_payment and bool(groups[Tactic.PAYMENT])
     )
-    # Cite in tactic order and avoid overlapping evidence.
-    ids: list[CueId] = []
-    for group in groups.values():
-        for key in group:
-            if not any(
-                re.search(
-                    rf"\b{re.escape(TEMPLATES[key].phrase)}\b", TEMPLATES[prior].phrase
-                )
-                for prior in ids
-            ):
-                ids.append(key)
+    # Reserve the longest spans first, just as AnalysisResult does. Then emit
+    # the surviving evidence in tactic order, regardless of discovery order.
+    candidates = dict.fromkeys(key for group in groups.values() for key in group)
+    selected = set()
+    remaining = text
+    for key in sorted(candidates, key=lambda k: -len(TEMPLATES[k].phrase)):
+        remaining, hits = evidence_pattern(key).subn(" ", remaining)
+        if hits:
+            selected.add(key)
+    ids = [key for key in candidates if key in selected]
     tactic = next((key for key, value in groups.items() if value), Tactic.OTHER)
     band = (
         RiskBand.HIGH if high and ids else RiskBand.VERIFY if ids else RiskBand.UNKNOWN
     )
     # Keep a reviewed subphrase when an entire short request would echo.
-    remaining = text
-    for key in sorted(ids, key=lambda k: -len(TEMPLATES[k].phrase)):
-        remaining = evidence_pattern(key).sub(" ", remaining)
     if ids and not re.search(r"\w", remaining):
         shorter = {
             CueId.CODE: CueId.TOKEN,

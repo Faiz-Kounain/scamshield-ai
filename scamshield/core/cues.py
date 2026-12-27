@@ -4,7 +4,7 @@ import re
 from enum import StrEnum, unique
 from typing import NamedTuple
 
-RULES_VERSION = "rules-v2"
+RULES_VERSION = "rules-v3"
 
 
 @unique
@@ -157,6 +157,42 @@ class CueId(StrEnum):
     TOP_UP = "top up"
     RELEASE = "release"
     PROCESSING = "processing fee"
+    APPOINTMENT = "appointment"
+    ONBOARDING = "onboarding"
+    POSITION = "position"
+    INTERNSHIP = "internship"
+    TRAINEE = "trainee"
+    APPRENTICE = "apprentice"
+    HIRING = "hiring"
+    WORK = "work"
+    EARNING = "earning"
+    EARNINGS = "earnings"
+    TASKS = "tasks"
+    ROLE = "role"
+    BOND = "bond"
+    KIT = "kit"
+    PASS_ITEM = "pass_item"
+    PURCHASE_ITEM = "purchase_item"
+    BUY_ITEM = "buy_item"
+    MANDATORY = "mandatory"
+    REQUIRED = "required"
+    MUST_PAY = "must_pay"
+    PAYING = "paying"
+    ADD_FUNDS = "add_funds"
+    PAYOUT = "payout"
+    RETURNS = "returns"
+    PROCEEDS = "proceeds"
+    INVESTMENT = "investment"
+    CASHBACK = "cashback"
+    REIMBURSE = "reimburse"
+    COLLECT = "collect"
+    ACCEPT = "accept"
+    PAY_YOU = "pay_you"
+    RECEIVE = "receive"
+    UPI = "upi"
+    PAIRING = "pairing"
+    HINDI_SEND = "hindi_send"
+    HINDI_TELL = "hindi_tell"
 
 
 class Template(NamedTuple):
@@ -174,7 +210,129 @@ RETAILER = "Open the retailer's app directly and check the order before paying."
 SERVICE = "Keep access details private and check the request in the service's official app, opened independently."
 KNOWN = "Pause and call the person on a number you already have, away from this conversation."
 CODE_CHECK = "Keep the code private. Open the official app independently or, for banking, call the number on your bank card."
+HIRING = "Pause payment. Check the role through the employer's published careers page or your campus placement office."
+PAYMENT_CHECK = "Pause the transaction. Open a payment app you trust directly and check whether money would leave your account."
 TEMPLATES = {
+    CueId.APPOINTMENT: Template(
+        "appointment letter",
+        "The requested charge is tied to a letter of appointment.",
+        HIRING,
+    ),
+    CueId.ONBOARDING: Template(
+        "onboarding", "An up-front cost is linked to starting work.", HIRING
+    ),
+    CueId.POSITION: Template(
+        "position", "The request links a payment to securing a position.", HIRING
+    ),
+    CueId.INTERNSHIP: Template(
+        "internship", "A payment is linked to an internship.", HIRING
+    ),
+    CueId.TRAINEE: Template(
+        "trainee", "A payment is linked to a trainee role.", HIRING
+    ),
+    CueId.APPRENTICE: Template(
+        "apprenticeship",
+        "The message links a required purchase to an apprenticeship.",
+        HIRING,
+    ),
+    CueId.HIRING: Template("hiring", "Money is requested as part of hiring.", HIRING),
+    CueId.WORK: Template(
+        "work", "The payment appears to be a condition for work.", HIRING
+    ),
+    CueId.EARNING: Template(
+        "earning", "The message asks for money before you can earn.", HIRING
+    ),
+    CueId.EARNINGS: Template(
+        "earnings", "The request links a payment to access to earnings.", HIRING
+    ),
+    CueId.TASKS: Template(
+        "tasks", "The request links a payment to paid tasks.", HIRING
+    ),
+    CueId.ROLE: Template("role", "A payment is linked to securing a role.", HIRING),
+    CueId.BOND: Template(
+        "bond", "A financial bond is being requested before work starts.", HIRING
+    ),
+    CueId.KIT: Template(
+        "kit", "The message makes a kit purchase a condition for work.", HIRING
+    ),
+    CueId.PASS_ITEM: Template(
+        "pass", "A pass purchase is presented as a condition for work.", HIRING
+    ),
+    CueId.PURCHASE_ITEM: Template(
+        "purchase", "The sender requires a purchase before you can work.", HIRING
+    ),
+    CueId.BUY_ITEM: Template(
+        "buy", "The sender requires a purchase before you can work.", HIRING
+    ),
+    CueId.MANDATORY: Template(
+        "mandatory", "The charge is described as mandatory.", CHECK
+    ),
+    CueId.REQUIRED: Template(
+        "required", "The charge is presented as a requirement.", CHECK
+    ),
+    CueId.MUST_PAY: Template(
+        "must be paid", "The sender says payment is compulsory.", CHECK
+    ),
+    CueId.PAYING: Template(
+        "paying", "The message makes a benefit depend on paying first.", CHECK
+    ),
+    CueId.ADD_FUNDS: Template(
+        "add",
+        "The sender asks you to add money before receiving a benefit.",
+        PAYMENT_CHECK,
+    ),
+    CueId.PAYOUT: Template(
+        "payout", "You are asked to pay before receiving a payout.", PAYMENT_CHECK
+    ),
+    CueId.RETURNS: Template(
+        "returns", "A promise of returns is tied to an advance charge.", PAYMENT_CHECK
+    ),
+    CueId.PROCEEDS: Template(
+        "proceeds", "A charge is tied to receiving proceeds.", PAYMENT_CHECK
+    ),
+    CueId.INVESTMENT: Template(
+        "investment", "Money is requested to unlock investment proceeds.", PAYMENT_CHECK
+    ),
+    CueId.CASHBACK: Template(
+        "cashback",
+        "A promised credit is being used to request an outgoing payment.",
+        PAYMENT_CHECK,
+    ),
+    CueId.REIMBURSE: Template(
+        "reimbursement",
+        "A reimbursement is tied to an outgoing payment.",
+        PAYMENT_CHECK,
+    ),
+    CueId.COLLECT: Template(
+        "collect request",
+        "A collect request can authorize money leaving your account.",
+        PAYMENT_CHECK,
+    ),
+    CueId.ACCEPT: Template(
+        "accept", "The message prompts you to accept a money request.", PAYMENT_CHECK
+    ),
+    CueId.PAY_YOU: Template(
+        "pay you",
+        "The sender claims you will receive money for authorizing a payment.",
+        PAYMENT_CHECK,
+    ),
+    CueId.RECEIVE: Template(
+        "receive",
+        "Receiving money is linked to approving an outgoing transaction.",
+        PAYMENT_CHECK,
+    ),
+    CueId.UPI: Template(
+        "upi", "The request involves a UPI transaction.", PAYMENT_CHECK
+    ),
+    CueId.PAIRING: Template(
+        "pairing code", "A pairing code can grant access to a device.", SERVICE
+    ),
+    CueId.HINDI_SEND: Template(
+        "भेजें", "The message asks you to send a private code.", CODE_CHECK
+    ),
+    CueId.HINDI_TELL: Template(
+        "बताएं", "The message asks you to reveal a private code.", CODE_CHECK
+    ),
     CueId.ADVANCE: Template("upfront", "You are asked to pay in advance.", CHECK),
     CueId.LOAN: Template("loan", "An advance charge is linked to a loan.", CHECK),
     CueId.GRANT: Template("grant", "An advance charge is linked to a grant.", CHECK),
@@ -481,5 +639,5 @@ TEMPLATES = {
 def evidence_pattern(key: CueId) -> re.Pattern[str]:
     """Require whole reviewed phrases with only ordinary sentence punctuation."""
     return re.compile(
-        rf"(?<!\S){re.escape(TEMPLATES[key].phrase)}(?=[.,!?;:]?(?:\s|$))"
+        rf"(?<!\S){re.escape(TEMPLATES[key].phrase)}(?=[.,!?;:।]?(?:\s|$))"
     )

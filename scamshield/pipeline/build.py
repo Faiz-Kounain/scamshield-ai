@@ -57,7 +57,7 @@ def build(
         database = database or Path("build/silver.fixture.v2.sqlite3")
         output = output or Path("build/analytics.fixture.json")
     else:
-        database = database or Path("build/silver.production.v2.sqlite3")
+        database = database or Path("build/silver.production.v3.sqlite3")
         output = output or Path("build/analytics.json")
     error: Exception = RuntimeError("Classification failed or build interrupted.")
     # Unexpected adapter failures may contain message text. Expose fixed errors only.

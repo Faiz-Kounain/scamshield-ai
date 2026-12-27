@@ -26,7 +26,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
   await expect(page.locator("mark")).toHaveText("otp");
   await expect(page.locator(".step")).toContainText("bank card");
-  await expect(page.locator(".result")).toContainText("rules-v2");
+  await expect(page.locator(".result")).toContainText("rules-v3");
   await fits(page);
   await page.getByText("India reporting options").click();
   await expect(page.locator("#reporting")).toBeFocused();
@@ -39,12 +39,28 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.locator(".result")).toHaveCount(0);
 });
 
-test("v2 multiword evidence reaches the checker with guidance", async ({ page }) => {
+test("v3 multiword evidence reaches the checker with guidance", async ({ page }) => {
   await page.getByLabel("Your message").fill("Move your balance to a safe account until the audit ends");
   await page.getByRole("button", { name: "Analyze message" }).click();
   await expect(page.getByRole("heading", { name: "High concern" })).toBeFocused();
   await expect(page.locator("mark", { hasText: "safe account" })).toBeVisible();
   await expect(page.locator(".step")).toContainText("bank card");
+  await fits(page);
+});
+
+test("conditional work costs and waived costs remain distinct", async ({ page }) => {
+  const editor = page.getByLabel("Your message");
+  const submit = page.getByRole("button", { name: "Analyze message" });
+  await editor.fill("You must purchase the safety kit to start this internship.");
+  await submit.click();
+  await expect(page.locator("#band")).toHaveText("High concern");
+  await expect(page.locator("mark", { hasText: "internship" })).toBeVisible();
+  await expect(page.locator(".step")).toContainText("careers page");
+  await fits(page);
+  await editor.fill("No deposit is required to start the internship.");
+  await submit.click();
+  await expect(page.locator("#band")).toHaveText("Insufficient context");
+  await expect(page.locator("mark")).toHaveCount(0);
   await fits(page);
 });
 
