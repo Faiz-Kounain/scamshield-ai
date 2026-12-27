@@ -575,6 +575,22 @@ def test_production_incremental(paths):
         build(**paths, fixture=True)
 
 
+def test_grouped_secrets_absent_from_production_outputs(paths, caplog):
+    paths.pop("fixture")
+    seeds = ["98\u200b76\u200b12", "98\u201376\u201312", "000\u200b000\u200b0000"]
+    rows = [record(i, "OTP " + seed) for i, seed in enumerate(seeds[:2], 1)]
+    custom_inputs(paths, {"demo-01": [*rows, record(3, "Call " + seeds[2])]})
+    counts, _ = build(**paths)
+    assert counts["demo-01"].inputs == 3
+    outputs = (
+        paths["database"].read_bytes()
+        + paths["output"].read_bytes()
+        + caplog.text.encode()
+    )
+    leaked = any(seed.encode() in outputs for seed in seeds)
+    assert not leaked
+
+
 def test_cli_blocks_incompatible_history(paths, monkeypatch, capsys):
     from scamshield.pipeline.build import main
 

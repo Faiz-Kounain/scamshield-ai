@@ -144,3 +144,39 @@ def test_no_cache_or_logging_on_detector_exception(monkeypatch, caplog):
     monkeypatch.setattr("scamshield.core.detection.classify", fail)
     status, result, _ = post(main.create_app(), payload("private-seed"))
     assert status == 500 and "private-seed" not in caplog.text + str(result)
+
+
+def test_mixed_language_split_utf8_no_link_or_echo(monkeypatch, caplog):
+    attempts = []
+
+    def blocked(*args, **kwargs):
+        attempts.append(True)
+        raise AssertionError("Unexpected outbound connection")
+
+    app = main.create_app()
+
+    async def guarded(scope, receive, send):
+        # Windows asyncio creates a loopback socket pair before dispatch.
+        with monkeypatch.context() as guard:
+            guard.setattr(socket, "getaddrinfo", blocked)
+            guard.setattr(socket.socket, "connect", blocked)
+            guard.setattr(socket.socket, "connect_ex", blocked)
+            await app(scope, receive, send)
+
+    seed = "mixed-seed"
+    message = f"नमस्ते, check करें 🔍 <b>{seed}</b> https://demo.invalid/?ref={seed}"
+    body = payload(message)
+    split = body.index("🔍".encode()) + 1
+    status, result, _ = post(guarded, body[:split], body[split:])
+    assert status == 200 and result["verificationStep"] and result["uncertainty"]
+    assert not attempts
+    assert seed not in str(result) + caplog.text
+
+
+@pytest.mark.parametrize("invalid", [b"\xff", b"\\ud800"])
+def test_invalid_unicode_is_sanitized(invalid, caplog):
+    status, result, _ = post(
+        main.create_app(), b'{"text":"unicode-seed', invalid, b'"}'
+    )
+    assert status == 400 and result == {"detail": "Malformed JSON."}
+    assert "unicode-seed" not in caplog.text

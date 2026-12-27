@@ -66,6 +66,34 @@ test("compare all Gold cells, sort, empty selection and reset", async ({page}) =
   await fits(page);
 });
 
+test("keyboard reset and sorting announce updated results", async ({page}) => {
+  await page.goto("/analytics");
+  const batch = page.getByRole("combobox", { name: "Batch" });
+  const risk = page.getByRole("combobox", { name: "Risk band" });
+  await batch.focus();
+  await page.keyboard.press("End");
+  await expect(batch).toHaveValue("demo-02");
+  await page.keyboard.press("Tab");
+  await expect(risk).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("status")).toContainText("No messages match");
+  await page.keyboard.press("Tab");
+  const reset = page.getByRole("button", { name: "Reset filters" });
+  await expect(reset).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(reset).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("15 messages");
+  for (const name of ["Messages by risk band", "Scam categories"]) {
+    const chart = page.getByRole("region", { name });
+    await page.keyboard.press("Tab");
+    await expect(chart.getByRole("button", { name: /Change sort order/ })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(chart.getByRole("columnheader", { name: "Total" }))
+      .toHaveAttribute("aria-sort", "descending");
+  }
+  await fits(page);
+});
+
 test("persistent disclosure during loading, outage and retry", async ({page}) => {
   let release!: () => void;
   const wait = new Promise<void>(resolve => { release = resolve; });
