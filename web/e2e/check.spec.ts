@@ -1,0 +1,112 @@
+﻿import { expect, test, type Page } from "@playwright/test";
+
+async function fits(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "1930" })).toBeInViewport();
+  await fits(page);
+});
+
+test("keyboard message check, independent guidance and India reporting", async ({ page }) => {
+  const editor = page.getByLabel("Your message");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "1930" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeFocused();
+  await editor.fill("Please share your OTP with support");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
+  await expect(page.locator("mark")).toHaveText("otp");
+  await expect(page.locator(".step")).toContainText("bank card");
+  await expect(page.locator(".result")).toContainText("rules-v1");
+  await fits(page);
+  await page.getByText("India reporting options").click();
+  await expect(page.locator("#reporting")).toBeFocused();
+  await expect(page.getByRole("link", {name:/National Cyber/})).toHaveAttribute("href","https://www.cybercrime.gov.in/");
+  await expect(page.getByRole("link", {name:/Chakshu/})).toHaveAttribute("href","https://www.sancharsaathi.gov.in/");
+  await expect(page.locator(".route").last()).toContainText("30 days");
+  await page.getByRole("button",{name:"Clear"}).click();
+  await expect(editor).toHaveValue("");
+  await expect(editor).toBeFocused();
+  await expect(page.locator(".result")).toHaveCount(0);
+});
+
+test("synthetic samples, weak evidence and navigation", async ({page}) => {
+  const editor = page.getByLabel("Your message");
+  for (const [sample, band] of [["Parcel delivery","Verify first"], ["Job offer","High concern"], ["Bank alert","High concern"]]) {
+    await page.getByRole("button",{name:sample}).click();
+    await expect(editor).toBeFocused();
+    await page.getByRole("button",{name:"Analyze message"}).click();
+    await expect(page.getByRole("heading",{name:band})).toBeFocused();
+  }
+  await editor.fill("The bus leaves at noon");
+  await expect(page.locator(".result")).toHaveCount(0);
+  await page.getByRole("button",{name:"Analyze message"}).click();
+  await expect(page.getByRole("heading",{name:"Insufficient context"})).toBeFocused();
+  await expect(page.locator(".step")).toContainText("trust");
+  await page.getByRole("link",{name:"Analytics"}).click();
+  await page.reload();
+  await expect(page.getByText(/Synthetic data/)).toBeVisible();
+  await page.locator("nav a").first().click();
+  await expect(editor).toHaveValue("");
+  await fits(page);
+});
+
+test("edit cancels delayed analysis and reporting survives failure", async ({page}) => {
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  let calls = 0;
+  await page.route("**/api/analyze", async route => {
+    if (++calls === 1) {
+      const response = await route.fetch();
+      await waiting;
+      await route.fulfill({response}).catch(() => {});
+    } else await route.fulfill({status:429, json:{detail:"unused"}});
+  });
+  const editor = page.getByLabel("Your message");
+  await editor.fill("Please share your OTP with support");
+  const analyze = page.locator("button[type=submit]");
+  await analyze.click();
+  await expect(analyze).toBeDisabled();
+  await expect.poll(() => calls).toBe(1);
+  await editor.fill("The office opens tomorrow");
+  release();
+  await analyze.click();
+  await expect(page.getByRole("alert")).toContainText("Wait a minute");
+  await expect(page.locator(".result")).toHaveCount(0);
+  await expect(page.locator("a[href='tel:1930']")).toBeVisible();
+  await expect(page.locator(".route a")).toHaveCount(2);
+  await fits(page);
+});
+
+test("inert submission, no supplied-link traffic, logs or persistence", async ({page, context, baseURL}) => {
+  const seed = "demo-seed";
+  const requests: string[] = [];
+  let leak = false;
+  page.on("console", event => { if (event.text().includes(seed)) leak = true; });
+  page.on("request", req => { requests.push(req.url()); });
+  await page.route("**/*", route => route.request().url().startsWith(baseURL + "/")
+    ? route.continue() : route.abort());
+  const text = 'Share your OTP with support. <img src="https://demo.invalid/" onerror="document.title=1"> https://demo.invalid/?q=' + seed;
+  await page.getByLabel("Your message").fill(text);
+  await page.getByRole("button",{name:"Analyze message"}).click();
+  await expect(page.locator("#band")).toHaveText("High concern");
+  expect(requests).toEqual([baseURL + "/api/analyze"]);
+  expect(leak).toBe(false);
+  await expect(page.locator("main img,main script,a[href*='demo.invalid']")).toHaveCount(0);
+  expect(await page.locator("main").innerText()).not.toContain(seed);
+  expect(await page.evaluate(async () =>
+    [localStorage.length,sessionStorage.length,(await indexedDB.databases()).length, (await caches.keys()).length])).toEqual([0,0,0,0]);
+  expect(await context.cookies()).toEqual([]);
+  await page.reload();
+  await expect(page.getByLabel("Your message")).toHaveValue("");
+  await expect(page.locator(".result")).toHaveCount(0);
+});

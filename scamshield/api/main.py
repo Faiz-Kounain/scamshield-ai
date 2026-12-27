@@ -4,10 +4,12 @@ from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from math import ceil
+from pathlib import Path
 from time import monotonic
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from scamshield.core.contracts import MAX_BODY_BYTES
 from scamshield.core.detection import analyze
@@ -106,6 +108,26 @@ def create_app(limit: int = 30, clock: Callable[[], float] = monotonic) -> FastA
         with suppress(Exception):
             return await handle(request, limiter)
         return failure(500)
+
+    # Serve the two public entry points only when the compiled UI is present.
+    dist = Path(__file__).resolve().parents[2] / "web" / "dist"
+    if (dist / "index.html").is_file() and (dist / "assets").is_dir():
+        application.mount("/assets", StaticFiles(directory=dist / "assets"))
+
+        @application.get("/", include_in_schema=False)
+        @application.get("/analytics", include_in_schema=False)
+        async def page() -> FileResponse:
+            return FileResponse(
+                dist / "index.html",
+                headers={
+                    "Cache-Control": "no-store",
+                    "Referrer-Policy": "no-referrer",
+                    "Content-Security-Policy": (
+                        "default-src 'self'; connect-src 'self'; object-src 'none'; "
+                        "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+                    ),
+                },
+            )
 
     return application
 
