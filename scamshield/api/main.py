@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from scamshield.core.contracts import MAX_BODY_BYTES
 from scamshield.core.detection import analyze
+from scamshield.pipeline.contracts import GoldSnapshot
 
 from .input import BodyTooLarge, InvalidJSON, read_analysis
 
@@ -96,6 +97,9 @@ async def handle(request: Request, limiter: RateLimit) -> JSONResponse:
     )
 
 
+ANALYTICS_FILE = Path(__file__).resolve().parents[2] / "build" / "analytics.json"
+
+
 def create_app(limit: int = 30, clock: Callable[[], float] = monotonic) -> FastAPI:
     if limit < 1:
         raise ValueError("Positive request limit required")
@@ -108,6 +112,24 @@ def create_app(limit: int = 30, clock: Callable[[], float] = monotonic) -> FastA
         with suppress(Exception):
             return await handle(request, limiter)
         return failure(500)
+
+    @application.get("/analytics.json", include_in_schema=False)
+    def analytics() -> JSONResponse:
+        # Validate and serialize the aggregate contract. Never serve the build directory.
+        headers = {"Cache-Control": "no-store"}
+        with suppress(OSError, ValueError):
+            data = GoldSnapshot.model_validate_json(
+                ANALYTICS_FILE.read_bytes(), strict=True
+            )
+            if (
+                data.production_ready
+                and data.intake
+                and data.batches == ("demo-01", "demo-02")
+            ):
+                return JSONResponse(data.model_dump(mode="json"), headers=headers)
+        return JSONResponse(
+            {"detail": "Demo analytics unavailable."}, status_code=503, headers=headers
+        )
 
     # Serve the two public entry points only when the compiled UI is present.
     dist = Path(__file__).resolve().parents[2] / "web" / "dist"

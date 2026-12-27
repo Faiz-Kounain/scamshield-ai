@@ -15,8 +15,8 @@ export function prepare(message: string) {
   return { text, count, error };
 }
 
-const bands = ["High concern", "Verify first", "Insufficient context"] as const;
-type Band = typeof bands[number];
+export const bands = ["High concern", "Verify first", "Insufficient context"] as const;
+export type Band = typeof bands[number];
 type Cue = { id: string; excerpt: string; reason: string };
 type AnalysisRequest = { text: string };
 export type Analysis = {

@@ -116,7 +116,13 @@ def _build(
         # leaves the completed batches available for a replay.
         with db:
             db.execute("BEGIN IMMEDIATE")
-            data = snapshot(db, batches, classifier.version)
+            data = snapshot(
+                db,
+                batches,
+                classifier.version,
+                sum(report.inputs for report in counts.values()),
+                sum(report.rejected for report in counts.values()),
+            )
             if input_dir.resolve() == DEMO_DIR:
                 check_fixture_totals(counts, data)
             if manifest_path.read_bytes() != original_manifest:

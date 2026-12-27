@@ -1,7 +1,9 @@
-﻿import { Flag, Icon } from "./components/Icon";
+import { Flag, Icon } from "./components/Icon";
 import { Hero } from "./components/Hero";
 import { Reporting } from "./components/Reporting";
 import { CheckMessage } from "./pages/CheckMessage";
+import { Analytics } from "./pages/Analytics";
+import "./analytics.css";
 
 export function App() {
   const analytics = typeof location !== "undefined" && location.pathname === "/analytics";
@@ -22,22 +24,17 @@ export function App() {
             <a href="/" aria-current={!analytics ? "page" : undefined}><Icon name="message" />Check a message</a>
             <a href="/analytics" aria-current={analytics ? "page" : undefined}><Icon name="chart" />Analytics</a>
           </nav>
-          <a className="india" href="#reporting"><Flag /> India reporting</a>
+          <a className="india" href={analytics ? "/#reporting" : "#reporting"}><Flag /> India reporting</a>
         </div>
       </header>
       <main id="main">
-        {!analytics && <Hero />}
-        <div className="wrap layout">
-          <Reporting />
-          {analytics ? (
-            <section className="card soon">
-              <h1>Analytics</h1>
-              <p>Synthetic data — demo only</p>
-              <p>The dashboard is in development.</p>
-              <a href="/">Check a message</a>
-            </section>
-          ) : <CheckMessage />}
-        </div>
+        {analytics ? <Analytics /> : <>
+          <Hero />
+          <div className="wrap layout">
+            <Reporting />
+            <CheckMessage />
+          </div>
+        </>}
       </main>
       <footer className="wrap"><Icon name="shield" /> ScamShield AI <span>·</span> Think before you click.</footer>
     </>

@@ -9,7 +9,7 @@ from typing import Literal
 from scamshield.core.contracts import RiskBand, Tactic
 from scamshield.core.cues import RULES_VERSION
 
-from .contracts import GoldSnapshot, Occurrences, Selection
+from .contracts import GoldSnapshot, Intake, Occurrences, Selection
 from .silver import check_state
 
 
@@ -47,7 +47,11 @@ def summarize(
 
 
 def snapshot(
-    db: sqlite3.Connection, batches: tuple[str, ...], version: str
+    db: sqlite3.Connection,
+    batches: tuple[str, ...],
+    version: str,
+    inputs: int,
+    rejected: int,
 ) -> GoldSnapshot:
     check_state(db, batches, version)
     selections = tuple(
@@ -59,6 +63,11 @@ def snapshot(
         raise ValueError(
             "Global distinct template count differs from first occurrences"
         )
+    # Reruns replay previously accepted rows as well as duplicate source IDs.
+    # Report the original source inventory so Gold is stable across rebuilds.
+    intake = Intake(
+        inputs=inputs, rejected=rejected, replayed=inputs - rejected - total.accepted
+    )
     return GoldSnapshot(
         synthetic=True,
         schema_version="2",
@@ -67,6 +76,7 @@ def snapshot(
         rules_version=version,
         batches=batches,
         selections=selections,
+        intake=intake,
     )
 
 
