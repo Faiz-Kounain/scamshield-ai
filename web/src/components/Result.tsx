@@ -15,15 +15,17 @@ export function Result({ data }: { data: Analysis }) {
   }, []);
 
   return (
-    <section className="result" aria-labelledby="band">
-      <h2 ref={heading} id="band" tabIndex={-1} className={tones[data.band]} aria-describedby="uncertainty">
-        <Icon name={data.band === "High concern" ? "alert" : "info"} />{data.band}
-      </h2>
-      <p id="uncertainty">
-        {data.uncertainty} {data.band === "High concern"
-          ? "These warning signs do not prove fraud."
-          : "This result does not mean the message is safe."}
-      </p>
+    <section className={`result ${tones[data.band]}`} aria-labelledby="band">
+      <div className="result-summary">
+        <h2 ref={heading} id="band" tabIndex={-1} aria-describedby="uncertainty">
+          <Icon name={data.band === "High concern" ? "alert" : "info"} />{data.band}
+        </h2>
+        <p id="uncertainty">
+          {data.uncertainty} {data.band === "High concern"
+            ? "These warning signs do not prove fraud."
+            : "This result does not mean the message is safe."}
+        </p>
+      </div>
       {data.cues.length > 0 ? (
         <>
           <h3>What stood out</h3>
@@ -35,12 +37,12 @@ export function Result({ data }: { data: Analysis }) {
         </>
       ) : <p>There’s too little information to judge the request.</p>}
       <div className="step">
-        <h3>How to verify independently</h3>
+        <h3><Icon name="shield" />How to verify independently</h3>
         <p>{data.verificationStep}</p>
       </div>
       <div className="result-end">
         <a href="#reporting">India reporting options</a>
-        <small>Rules: {data.rulesVersion}</small>
+        <small>Educational prototype · {data.rulesVersion}</small>
       </div>
     </section>
   );

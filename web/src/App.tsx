@@ -14,9 +14,10 @@ export function App() {
         <div className="wrap top">
           <a className="brand" href="/" aria-label="ScamShield AI home">
             <svg aria-hidden="true" width="37" height="42" viewBox="0 0 38 42">
-              <path fill="#0b3047" d="M19 0Q27 6 37 7v12q0 14-18 23Q1 33 1 19V7Q11 6 19 0" />
-              <path fill="#008a79" d="M19 5q6 4 14 5v9q0 12-14 18Z"/>
-              <path d="m10 19 6 6 12-13" stroke="#62f3cb" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+              <path fill="#29dfc1" d="M19 0Q27 6 37 7v12q0 14-18 23Q1 33 1 19V7Q11 6 19 0" />
+              <path fill="#007f79" d="M19 4q6 4 14 6v9q0 11-14 18Q5 30 5 19v-9Q13 8 19 4Z"/>
+              <path fill="#005c61" d="M19 4q6 4 14 6v9q0 11-14 18Z"/>
+              <path d="m11 19 5 5 11-12" stroke="white" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
             ScamShield<span>AI</span>
           </a>

@@ -83,7 +83,7 @@ export function CheckMessage() {
       <form onSubmit={submit} autoComplete="off" method="post">
         <label htmlFor="message">Your message</label>
         <div className="editor">
-          <textarea ref={input} id="message" rows={5} value={message} autoComplete="off" spellCheck={false}
+          <textarea ref={input} id="message" rows={4} value={message} autoComplete="off" spellCheck={false}
             autoCorrect="off" translate="no" autoCapitalize="off" dir="auto" lang="en"
             placeholder="Try a fictional SMS, WhatsApp message or email…"
             aria-invalid={invalid} aria-describedby="prototype privacy counter error"

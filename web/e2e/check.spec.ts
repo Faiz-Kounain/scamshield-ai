@@ -22,6 +22,26 @@ test("prototype warning is visible before entry and described with the editor", 
   await expect(note).toBeVisible();
 });
 
+test("primary actions fit the first screen and respect reduced motion", async ({ page }, testInfo) => {
+  const sizes = testInfo.project.name === "mobile"
+    ? [[360, 800], [390, 844]]
+    : [[768, 1024], [1024, 768], [1440, 960], [1920, 1080]];
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const analyze = page.getByRole("button", { name: "Analyze message" });
+  await expect(analyze).toHaveCSS("transition-duration", "0s");
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await fits(page);
+    await expect(page.getByRole("note")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "1930" })).toBeInViewport();
+    await expect(analyze).toBeInViewport({ ratio: 1 });
+    const heights = await page.locator("header a, .actions button, .samples button").evaluateAll(
+      elements => elements.map(element => element.getBoundingClientRect().height),
+    );
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test("keyboard message check, independent guidance and India reporting", async ({ page }) => {
   const editor = page.getByLabel("Your message");
   await page.keyboard.press("Tab");

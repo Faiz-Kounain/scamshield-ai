@@ -68,6 +68,31 @@ test("compare all Gold cells, sort, empty selection and reset", async ({page}) =
   await fits(page);
 });
 
+test("bar segments share a scale and clear on an empty selection", async ({page}) => {
+  await page.goto("/analytics");
+  const bars = page.locator(".track");
+  await expect(bars).toHaveCount(bands.length + categories.length);
+  for (const band of ["all", bands[0], bands[2]]) {
+    if (band === bands[2]) await page.getByRole("combobox", { name: "Batch" }).selectOption("demo-02");
+    await page.getByRole("combobox", { name: "Risk band" }).selectOption(band);
+    const rows = await bars.evaluateAll(nodes => nodes.map(node => ({
+      counts: Array.from(node.closest("tr")!.querySelectorAll("td"), cell => Number(cell.textContent)),
+      track: node.getBoundingClientRect().width,
+      segments: Array.from(node.children, part => part.getBoundingClientRect().width),
+    })));
+    const largest = Math.max(...rows.map(row => row.counts[2]));
+    for (const row of rows) {
+      expect(row.track).toBeGreaterThan(0);
+      expect(Math.abs(row.track - rows[0].track)).toBeLessThan(1);
+      expect(row.segments).toHaveLength(2);
+      row.segments.forEach((width, index) => {
+        const expected = largest ? row.track * row.counts[index] / largest : 0;
+        expect(Math.abs(width - expected)).toBeLessThan(1);
+      });
+    }
+  }
+});
+
 test("India reporting opens at the reporting heading from analytics", async ({page}) => {
   await page.goto("/analytics");
   const link = page.getByRole("link", { name: "India reporting" });
