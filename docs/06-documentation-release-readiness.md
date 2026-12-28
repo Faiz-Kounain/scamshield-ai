@@ -28,7 +28,7 @@ The commits identify historical work. The last two stages remain open. Running t
 | 5. Review | Completed with release blocker | `f892680` [remediation](05-review.md), `8a97129` [refinement](05-detection-refinement.md), `aeec907` [bounded candidate](05-bounded-refinement.md), `d78d010` [strategy](05-final-strategy.md), `bf16345` [hybrid no-go](05-ml-feasibility.md). |
 | 6. Document | Prepared locally | `f7a539b` [prototype review](06-prototype-finalization.md), `2f1d7e9` [interface review](06-ui-refinement.md). INT-019 adds the public-facing guide, actual screenshots, architecture and this record. Changes remain uncommitted. |
 | 7. Ship | **Pending and blocked** | No tested Docker release, deployment or rollback evidence. Resolve the failed gate and publication review first. Packaging, host privacy, TLS and operational checks remain pending. A loopback demonstration is the only verified delivery mode here. |
-| 8. Automate | **Pending** | [Python tests](../tests), [npm scripts](../web/package.json) and [browser tests](../web/e2e) run locally. No tracked GitHub Actions workflow or CI run evidence at HEAD. |
+| 8. Automate | **Configured and verified locally in INT-020. Hosted execution pending.** | INT-019 verified the local suites. INT-020 added the [workflow](../.github/workflows/ci.yml) and recorded [local automation evidence](08-automation.md). A GitHub run URL and conclusion remain pending. |
 
 ## Clean installation
 

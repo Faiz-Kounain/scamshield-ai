@@ -130,6 +130,14 @@ git diff --cached --check
 
 The [INT-019 verification](docs/06-documentation-release-readiness.md) recorded 299 Python, 71 frontend and 32 Chromium tests passing. Engineering tests check implementation behavior. Detection quality has a separate acceptance gate.
 
+## Continuous integration
+
+Pushes to `main`, pull requests targeting `main` and manual dispatch run one Windows job. It checks Python dependencies, lint, formatting and privacy regressions, processes both synthetic batches and verifies replay, then runs Vitest, TypeScript, the production build and both Chromium viewport suites. Playwright starts FastAPI against the newly built UI and Gold snapshot.
+
+Mondays at 04:17 UTC the same workflow runs the Python and pipeline stages only. A skipped frontend stage is expected on that schedule. For a failed run, open the first failed step and reproduce it using the [local test commands](#run-the-tests). A green full run covers engineering verification. Production detection acceptance remains blocked.
+
+The run summary and three-day diagnostic artifact contain stage outcomes. GitHub-hosted execution is pending. [Workflow](.github/workflows/ci.yml) · [Local results, schedule and replay instructions](docs/08-automation.md)
+
 ## Repository guide
 
 | Location | Contents |
