@@ -1,5 +1,9 @@
 # ScamShield AI
 
+**v1.0.0 Educational Prototype - Source only**
+
+Use the extracted source for a local cybersecurity awareness exercise. Start in the folder containing this README and follow the [Windows setup](#run-locally-on-windows). The owner approved this educational scope. Production acceptance failed.
+
 **An educational cybersecurity prototype for checking suspicious messages and practicing independent verification.** Built as a solo project for the Build with Codex One-Month Challenge.
 
 A message can look like a routine delivery notice, a job offer or a bank alert while asking you to send money or reveal a code. ScamShield AI highlights the words behind a warning, explains why they matter and suggests a way to check the request outside the conversation.

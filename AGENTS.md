@@ -35,7 +35,9 @@ Use typed Python with snake_case names, PascalCase React components and camelCas
 
 Run relevant checks from [the plan](docs/02-plan.md#8-local-execution-automation-and-deployment) once implemented. Use Ruff, pytest, TypeScript checks, frontend tests and Playwright. Test changed behavior through its entry point. For documentation changes check links, scope and Git status. Report commands actually run, outcomes and any skipped checks.
 
-Before release, verify all six Stage 1 gates.
+Before production release or distribution of a runtime image, verify all six Stage 1 gates.
+
+The owner approved one exception for ScamShield AI v1.0.0 Educational Prototype. A versioned source archive with local setup instructions may be distributed for cybersecurity awareness after hosted checks, review and final owner authorization. Use fictional examples, disclose the failed detection gate and retain every historical result and threshold. Hosted services and commercial deployment remain blocked.
 
 - Freeze 40 held-out cases by template family before tuning. Keep labels, expected cues and actions outside development, CI and dashboard data. Evaluate a locked candidate only. Retire cases exposed during tuning. Record all three bands by true label. Require at least 18/20 scams and at most 2/20 legitimate cases in High concern.
 - Check independent actions on all 40, zero safety guarantees and evidence for every High concern result.
