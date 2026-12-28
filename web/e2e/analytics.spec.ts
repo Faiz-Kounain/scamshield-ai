@@ -9,6 +9,8 @@ async function fits(page: Page) {
 }
 
 async function verify(page: Page, row: Selection) {
+  await expect(page.locator(".metric h2")).toHaveText(["Total analyzed", ...bands]);
+  await expect(page.locator(".subtitle")).toContainText("Live checks are excluded. No risk band confirms that a message is safe.");
   const counts = [row.accepted, ...bands.map(key => total(row.by_band[key]))];
   await expect(page.locator(".metric strong")).toHaveText(counts.map(String));
   await expect(page.locator(".composition p")).toContainText(`${row.distinct} distinct templates`);
@@ -64,6 +66,18 @@ test("compare all Gold cells, sort, empty selection and reset", async ({page}) =
   await expect(riskChart.locator("tbody tr").first()).toContainText(bands[2]);
   await expect(riskChart.locator("th[aria-sort]")).toHaveAttribute("aria-sort","ascending");
   await fits(page);
+});
+
+test("India reporting opens at the reporting heading from analytics", async ({page}) => {
+  await page.goto("/analytics");
+  const link = page.getByRole("link", { name: "India reporting" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/#reporting$/);
+  const heading = page.getByRole("heading", { name: "Report fraud in India" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".route a")).toHaveCount(2);
 });
 
 test("keyboard reset and sorting announce updated results", async ({page}) => {

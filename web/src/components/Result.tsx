@@ -16,10 +16,14 @@ export function Result({ data }: { data: Analysis }) {
 
   return (
     <section className="result" aria-labelledby="band">
-      <h2 ref={heading} id="band" tabIndex={-1} className={tones[data.band]}>
+      <h2 ref={heading} id="band" tabIndex={-1} className={tones[data.band]} aria-describedby="uncertainty">
         <Icon name={data.band === "High concern" ? "alert" : "info"} />{data.band}
       </h2>
-      <p>{data.uncertainty}</p>
+      <p id="uncertainty">
+        {data.uncertainty} {data.band === "High concern"
+          ? "These warning signs do not prove fraud."
+          : "This result does not mean the message is safe."}
+      </p>
       {data.cues.length > 0 ? (
         <>
           <h3>What stood out</h3>

@@ -58,7 +58,19 @@ h2 { font-size: 1.43rem; line-height: 1.3; letter-spacing: -.032em; gap: .72rem;
 h3 { font-size: 1rem; letter-spacing: -.012em; font-weight: 670; }
 .checker, .soon { grid-row: 1; grid-column: 1; }
 .checker > h2 svg { width: 27px; height: 27px; color: var(--teal); }
-form { margin-top: 1.35rem; }
+.prototype {
+  display: flex;
+  gap: .6rem;
+  margin-top: 1rem;
+  padding: .8rem 1rem;
+  border-radius: 12px;
+  background: #ebf8f5;
+  color: #183f46;
+  font-size: .94rem;
+}
+.prototype svg { margin-top: .1rem; color: var(--teal); }
+.prototype strong { display: block; color: #075f59; margin-bottom: .15rem; }
+form { margin-top: 1rem; }
 label { display: block; font-weight: 600; font-size: .96rem; margin-bottom: .5rem; }
 .editor { border: 1.5px solid #b5c7d1; border-radius: 12px; background: #fcfdfe; overflow: hidden; }
 .editor:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px #00887926; }

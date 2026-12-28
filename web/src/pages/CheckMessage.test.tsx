@@ -49,6 +49,22 @@ function checkReports() {
   expect(document.querySelectorAll(".route a")).toHaveLength(2);
 }
 
+test("the editor describes the prototype limits before and after a validation error", async () => {
+  const note = document.querySelector("#prototype")!;
+  expect(note.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(input.getAttribute("aria-describedby")?.split(" ")).toEqual(
+    expect.arrayContaining([note.id, "privacy", "counter", "error"]),
+  );
+  expect(note.textContent).toContain("Educational prototype");
+  expect(note.textContent).toContain("Use fictional examples only");
+  expect(note.textContent).toContain("miss scams or flag legitimate messages by mistake");
+  expect(note.textContent).toContain("verify independently before acting");
+  await send();
+  expect(document.querySelector("#error")?.textContent).toBeTruthy();
+  expect(note.isConnected).toBe(true);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 test("blank and oversized submissions stay local", async () => {
   for (const message of ["", "   ", "🙂".repeat(2001)]) {
     edit(message);
@@ -85,6 +101,10 @@ test.each(["High concern", "Verify first", "Insufficient context"])("displays %s
   const result = document.querySelector(".result")!;
   expect(result.textContent).toContain(sample.verificationStep);
   expect(result.textContent).toContain(sample.uncertainty);
+  expect(document.activeElement?.getAttribute("aria-describedby")).toBe("uncertainty");
+  expect(result.querySelector("#uncertainty")?.textContent).toContain(
+    band === "High concern" ? "do not prove fraud" : "does not mean the message is safe",
+  );
   expect(result.textContent).toContain(sample.rulesVersion);
   if (band !== "Insufficient context") {
     expect(result.querySelector("mark")?.textContent).toBe("otp");

@@ -10,6 +10,18 @@ test.beforeEach(async ({ page }) => {
   await fits(page);
 });
 
+test("prototype warning is visible before entry and described with the editor", async ({ page }) => {
+  const note = page.getByRole("note");
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await expect(note).toContainText("Educational prototype");
+  await expect(page.getByLabel("Your message")).toHaveAccessibleDescription(
+    /Educational prototype.*miss scams.*flag legitimate messages.*verify independently.*Remove names/,
+  );
+  await page.getByRole("button", { name: "Analyze message" }).click();
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+  await expect(note).toBeVisible();
+});
+
 test("keyboard message check, independent guidance and India reporting", async ({ page }) => {
   const editor = page.getByLabel("Your message");
   await page.keyboard.press("Tab");
@@ -80,11 +92,15 @@ test("synthetic samples, weak evidence and navigation", async ({page}) => {
     await expect(editor).toBeFocused();
     await page.getByRole("button",{name:"Analyze message"}).click();
     await expect(page.getByRole("heading",{name:band})).toBeFocused();
+    await expect(page.locator("#band")).toHaveAccessibleDescription(
+      band === "High concern" ? /unverified.*do not prove fraud/ : /unverified.*does not mean the message is safe/,
+    );
   }
   await editor.fill("The bus leaves at noon");
   await expect(page.locator(".result")).toHaveCount(0);
   await page.getByRole("button",{name:"Analyze message"}).click();
   await expect(page.getByRole("heading",{name:"Insufficient context"})).toBeFocused();
+  await expect(page.locator("#band")).toHaveAccessibleDescription(/unverified.*does not mean the message is safe/);
   await expect(page.locator(".step")).toContainText("trust");
   await page.getByRole("link",{name:"Analytics"}).click();
   await page.reload();
@@ -115,6 +131,7 @@ test("edit cancels delayed analysis and reporting survives failure", async ({pag
   release();
   await analyze.click();
   await expect(page.getByRole("alert")).toContainText("Wait a minute");
+  await expect(page.getByRole("note")).toBeVisible();
   await expect(page.locator(".result")).toHaveCount(0);
   await expect(page.locator("a[href='tel:1930']")).toBeVisible();
   await expect(page.locator(".route a")).toHaveCount(2);

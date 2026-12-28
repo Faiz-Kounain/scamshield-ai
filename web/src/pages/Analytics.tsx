@@ -98,9 +98,9 @@ function Dashboard({ data }: { data: Snapshot }) {
       </div>
       <div className="metrics">
         <Metric label="Total analyzed" value={row.accepted} icon="message" detail="Demo messages" />
-        <Metric label="High concern" value={total(risks[0].counts)} icon="alert" detail="Strong warning signs" />
-        <Metric label="Elevated concern" value={total(risks[1].counts)} icon="shield" detail={bands[1]} />
-        <Metric label="Lower concern" value={total(risks[2].counts)} icon="info" detail={bands[2]} />
+        <Metric label={bands[0]} value={total(risks[0].counts)} icon="alert" detail="Strong warning signs" />
+        <Metric label={bands[1]} value={total(risks[1].counts)} icon="shield" detail="Check independently" />
+        <Metric label={bands[2]} value={total(risks[2].counts)} icon="info" detail="Too little information" />
       </div>
       <div role="status" className={row.accepted ? "sr-only" : "empty"}>
         {row.accepted
@@ -157,7 +157,7 @@ export function Analytics() {
         <h1>Message analytics</h1>
         <strong className="demo"><Icon name="data" />Synthetic demo data — not real-world statistics.</strong>
       </div>
-      <p className="subtitle">Live checks are excluded. A lower concern rating cannot establish that a message is safe.</p>
+      <p className="subtitle">Live checks are excluded. No risk band confirms that a message is safe.</p>
       {failed ? <div className="card feedback" role="alert">
         <p>Demo data is unavailable. You can still <a href="/">check a message</a>.</p>
         <button type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</button>

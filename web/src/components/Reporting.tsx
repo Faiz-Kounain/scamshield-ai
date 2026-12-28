@@ -1,9 +1,16 @@
+import { useEffect, useRef } from "react";
 import { Flag, Icon } from "./Icon";
 
 export function Reporting() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // A link from Analytics can arrive before React mounts the fragment target.
+    if (window.location.hash === "#reporting") heading.current?.focus();
+  }, []);
+
   return (
     <aside aria-labelledby="reporting" className="card reporting">
-      <h2 id="reporting" tabIndex={-1}><Flag />Report fraud in India</h2>
+      <h2 ref={heading} id="reporting" tabIndex={-1}><Flag />Report fraud in India</h2>
       <div className="emergency">
         <Icon name="phone" />
         <div><strong>Lost money? Call <a href="tel:1930">1930</a> immediately.</strong>
