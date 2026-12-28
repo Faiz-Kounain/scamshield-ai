@@ -1,9 +1,8 @@
 from collections.abc import AsyncIterable
 from contextlib import suppress
 
-from pydantic import ValidationError
-
 from scamshield.core.contracts import MAX_BODY_BYTES, AnalysisRequest
+from scamshield.core.inputs import decode_json
 
 
 class InvalidJSON(ValueError):
@@ -27,12 +26,11 @@ async def read_analysis(chunks: AsyncIterable[bytes]) -> AnalysisRequest:
             body.extend(chunk)
         else:
             try:
-                return AnalysisRequest.model_validate_json(body)
-            except ValidationError as exc:
-                malformed = (
-                    exc.errors(include_input=False, include_context=False)[0]["type"]
-                    == "json_invalid"
-                )
+                data = decode_json(body)
+            except (ValueError, RecursionError):
+                malformed = True
+            else:
+                return AnalysisRequest.model_validate(data)
     if malformed:
         raise InvalidJSON("Invalid message")
     if oversized:

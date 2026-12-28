@@ -75,13 +75,18 @@ export function CheckMessage() {
   return (
     <section className="card checker" aria-labelledby="checker-title">
       <h2 id="checker-title"><Icon name="message" />Check a message</h2>
+      <div className="prototype" role="note" id="prototype">
+        <Icon name="info" />
+        <p><strong>Educational prototype</strong> Use fictional examples only. This checker can miss scams
+          or flag legitimate messages by mistake. Always verify independently before acting.</p>
+      </div>
       <form onSubmit={submit} autoComplete="off" method="post">
         <label htmlFor="message">Your message</label>
         <div className="editor">
-          <textarea ref={input} id="message" rows={5} value={message} autoComplete="off" spellCheck={false}
+          <textarea ref={input} id="message" rows={4} value={message} autoComplete="off" spellCheck={false}
             autoCorrect="off" translate="no" autoCapitalize="off" dir="auto" lang="en"
-            placeholder="Paste an SMS, WhatsApp message or email here…"
-            aria-invalid={invalid} aria-describedby="privacy counter error"
+            placeholder="Try a fictional SMS, WhatsApp message or email…"
+            aria-invalid={invalid} aria-describedby="prototype privacy counter error"
             onChange={e => edit(e.currentTarget.value)} />
           <span id="counter">{count.toLocaleString("en-US")} / 2,000</span>
         </div>

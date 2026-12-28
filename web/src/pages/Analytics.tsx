@@ -33,15 +33,17 @@ function Chart({ title, entries, scale }: { title: string; entries: Entry[]; sca
         <tbody>
           {rows.map(({label, counts}) => (
             <tr key={label}>
-              <th scope="row">{label}</th>
-              {[counts.new, counts.repeats].map((value, index) => (
-                <td key={index}>
-                  <div className="measure">
-                    <div aria-hidden="true"><span style={{width: (scale ? 100 * value / scale : 0) + "%"}} /></div>
-                    {value}
-                  </div>
-                </td>
-              ))}
+              <th scope="row">
+                <div className="measure">
+                  {label}
+                  <span className="track" aria-hidden="true">
+                    <span style={{ width: `${scale ? 100 * counts.new / scale : 0}%` }} />
+                    <span style={{ width: `${scale ? 100 * counts.repeats / scale : 0}%` }} />
+                  </span>
+                </div>
+              </th>
+              <td>{counts.new}</td>
+              <td>{counts.repeats}</td>
               <td>{total(counts)}</td>
             </tr>
           ))}
@@ -77,7 +79,8 @@ function Dashboard({ data }: { data: Snapshot }) {
   const full = data.selections.find(item => item.batch === "all" && item.band === "all")!;
   const risks = bands.map(label => ({ label, counts: row.by_band[label] }));
   const groups = categories.map(key => ({ label: tactics[key], counts: row.by_tactic[key] }));
-  const scale = Math.max(...[...risks, ...groups].flatMap(r => [r.counts.new, r.counts.repeats]));
+  // Both tables use the same scale for the combined length of each stacked bar.
+  const scale = Math.max(...[...risks, ...groups].map(entry => total(entry.counts)));
 
   return (
     <>
@@ -98,9 +101,9 @@ function Dashboard({ data }: { data: Snapshot }) {
       </div>
       <div className="metrics">
         <Metric label="Total analyzed" value={row.accepted} icon="message" detail="Demo messages" />
-        <Metric label="High concern" value={total(risks[0].counts)} icon="alert" detail="Strong warning signs" />
-        <Metric label="Elevated concern" value={total(risks[1].counts)} icon="shield" detail={bands[1]} />
-        <Metric label="Lower concern" value={total(risks[2].counts)} icon="info" detail={bands[2]} />
+        <Metric label={bands[0]} value={total(risks[0].counts)} icon="alert" detail="Strong warning signs" />
+        <Metric label={bands[1]} value={total(risks[1].counts)} icon="scan" detail="Check independently" />
+        <Metric label={bands[2]} value={total(risks[2].counts)} icon="info" detail="Too little information" />
       </div>
       <div role="status" className={row.accepted ? "sr-only" : "empty"}>
         {row.accepted
@@ -115,7 +118,7 @@ function Dashboard({ data }: { data: Snapshot }) {
         <Chart title="Messages by risk band" entries={risks} scale={scale} />
         <Chart title="Scam categories" entries={groups} scale={scale} />
       </div>
-      <p className="definition"><Icon name="info" />New counts the first appearance of each template across all batches. Later messages with the same template count as repeats.</p>
+      <p className="definition"><Icon name="info" />Both charts use the same scale. New counts the first appearance of a template across all batches. Later occurrences count as repeats.</p>
       <section className="card pipeline" aria-labelledby="pipeline-title">
         <h2 id="pipeline-title">Synthetic data pipeline <small>All batches · All risk bands</small></h2>
         <ol>
@@ -157,11 +160,13 @@ export function Analytics() {
         <h1>Message analytics</h1>
         <strong className="demo"><Icon name="data" />Synthetic demo data — not real-world statistics.</strong>
       </div>
-      <p className="subtitle">Live checks are excluded. A lower concern rating cannot establish that a message is safe.</p>
+      <p className="subtitle">Live checks are excluded. No risk band confirms that a message is safe.</p>
       {failed ? <div className="card feedback" role="alert">
         <p>Demo data is unavailable. You can still <a href="/">check a message</a>.</p>
         <button type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</button>
-      </div> : data ? <Dashboard data={data} /> : <p className="card feedback" role="status">Loading demo analytics…</p>}
+      </div> : data ? <Dashboard data={data} /> : <p className="card feedback" role="status">
+        <span className="spinner" aria-hidden="true" />Loading demo analytics…
+      </p>}
     </div>
   );
 }

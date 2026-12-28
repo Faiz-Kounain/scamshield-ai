@@ -10,7 +10,9 @@ export function prepare(message: string) {
   const text = message.slice(start, end);
   let count = 0;
   for (const _point of text) count++;
-  const error = count === 0 ? "Enter a message to analyze."
+  const visible = /[\p{L}\p{N}\p{P}\p{S}]/u.test(text.replace(/[\u115f\u1160\u2800\u3164\uffa0]/gu, ""));
+  const invalid = /[\p{Cc}\p{Cs}]/u.test(text.replace(/\p{White_Space}/gu, ""));
+  const error = !visible || invalid ? "Enter a message to analyze."
     : count > limit ? "Shorten the message to 2,000 characters or fewer." : "";
   return { text, count, error };
 }
@@ -35,18 +37,25 @@ function short(value: unknown, max = 240): value is string {
   return typeof value === "string" && value.trim().length > 0 && Array.from(value).length <= max;
 }
 
-function validCue(value: unknown): value is Cue {
-  return record(value) && typeof value.id === "string" && /^[a-z_]{1,48}$/.test(value.id)
+// These v4 wire IDs contain spaces. Keep other free-form strings out of cue IDs.
+const phraseIds = new Set([
+  "different account", "safe account", "card details", "card number",
+  "security code", "security answer", "recovery key", "top up", "processing fee",
+]);
+
+function validCue(value: unknown, version: unknown): value is Cue {
+  return record(value) && typeof value.id === "string"
+    && (/^[a-z_]{1,48}$/.test(value.id) || (version === "rules-v4" && phraseIds.has(value.id)))
     && short(value.excerpt, 120) && short(value.reason);
 }
 
 export function validAnalysis(data: unknown): data is Analysis {
   return record(data) && bands.some(band => band === data.band)
-    && Array.isArray(data.cues) && data.cues.every(validCue)
+    && Array.isArray(data.cues) && data.cues.every(cue => validCue(cue, data.rulesVersion))
     && new Set(data.cues.map(c => c.id)).size === data.cues.length
     && (data.band !== "High concern" || data.cues.length > 0)
     && short(data.verificationStep) && short(data.uncertainty)
-    && (data.rulesVersion === "rules-v1" || data.rulesVersion === "contract-v1");
+    && (data.rulesVersion === "rules-v4" || data.rulesVersion === "contract-v1");
 }
 
 const errors: Record<number, string> = {

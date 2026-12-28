@@ -7,7 +7,7 @@ from pydantic import Field, StrictBool, ValidationInfo, field_validator, model_v
 
 from scamshield.core.contracts import Contract, Message, RiskBand, Tactic, Version
 from scamshield.core.cues import RULES_VERSION
-from scamshield.core.masking import mask_text
+from scamshield.core.masking import mask_text, unresolved_identifier
 
 BatchId = Annotated[str, Field(pattern=r"^demo-[0-9]{2}$")]
 SourceId = Annotated[str, Field(pattern=r"^syn-[0-9]{3,8}$")]
@@ -55,7 +55,7 @@ class SyntheticRecord(Contract):
     @classmethod
     def mask_before_storage(cls, value: str) -> str:
         masked = mask_text(value)
-        if re.search(r"@|\d{4,}", masked):
+        if unresolved_identifier(masked):
             raise ValueError("Unresolved identifier")
         return masked
 

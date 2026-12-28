@@ -9,6 +9,8 @@ async function fits(page: Page) {
 }
 
 async function verify(page: Page, row: Selection) {
+  await expect(page.locator(".metric h2")).toHaveText(["Total analyzed", ...bands]);
+  await expect(page.locator(".subtitle")).toContainText("Live checks are excluded. No risk band confirms that a message is safe.");
   const counts = [row.accepted, ...bands.map(key => total(row.by_band[key]))];
   await expect(page.locator(".metric strong")).toHaveText(counts.map(String));
   await expect(page.locator(".composition p")).toContainText(`${row.distinct} distinct templates`);
@@ -63,6 +65,71 @@ test("compare all Gold cells, sort, empty selection and reset", async ({page}) =
   await sort.click();
   await expect(riskChart.locator("tbody tr").first()).toContainText(bands[2]);
   await expect(riskChart.locator("th[aria-sort]")).toHaveAttribute("aria-sort","ascending");
+  await fits(page);
+});
+
+test("bar segments share a scale and clear on an empty selection", async ({page}) => {
+  await page.goto("/analytics");
+  const bars = page.locator(".track");
+  await expect(bars).toHaveCount(bands.length + categories.length);
+  for (const band of ["all", bands[0], bands[2]]) {
+    if (band === bands[2]) await page.getByRole("combobox", { name: "Batch" }).selectOption("demo-02");
+    await page.getByRole("combobox", { name: "Risk band" }).selectOption(band);
+    const rows = await bars.evaluateAll(nodes => nodes.map(node => ({
+      counts: Array.from(node.closest("tr")!.querySelectorAll("td"), cell => Number(cell.textContent)),
+      track: node.getBoundingClientRect().width,
+      segments: Array.from(node.children, part => part.getBoundingClientRect().width),
+    })));
+    const largest = Math.max(...rows.map(row => row.counts[2]));
+    for (const row of rows) {
+      expect(row.track).toBeGreaterThan(0);
+      expect(Math.abs(row.track - rows[0].track)).toBeLessThan(1);
+      expect(row.segments).toHaveLength(2);
+      row.segments.forEach((width, index) => {
+        const expected = largest ? row.track * row.counts[index] / largest : 0;
+        expect(Math.abs(width - expected)).toBeLessThan(1);
+      });
+    }
+  }
+});
+
+test("India reporting opens at the reporting heading from analytics", async ({page}) => {
+  await page.goto("/analytics");
+  const link = page.getByRole("link", { name: "India reporting" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/#reporting$/);
+  const heading = page.getByRole("heading", { name: "Report fraud in India" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".route a")).toHaveCount(2);
+});
+
+test("keyboard reset and sorting announce updated results", async ({page}) => {
+  await page.goto("/analytics");
+  const batch = page.getByRole("combobox", { name: "Batch" });
+  const risk = page.getByRole("combobox", { name: "Risk band" });
+  await batch.focus();
+  await page.keyboard.press("End");
+  await expect(batch).toHaveValue("demo-02");
+  await page.keyboard.press("Tab");
+  await expect(risk).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("status")).toContainText("No messages match");
+  await page.keyboard.press("Tab");
+  const reset = page.getByRole("button", { name: "Reset filters" });
+  await expect(reset).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(reset).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("15 messages");
+  for (const name of ["Messages by risk band", "Scam categories"]) {
+    const chart = page.getByRole("region", { name });
+    await page.keyboard.press("Tab");
+    await expect(chart.getByRole("button", { name: /Change sort order/ })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(chart.getByRole("columnheader", { name: "Total" }))
+      .toHaveAttribute("aria-sort", "descending");
+  }
   await fits(page);
 });
 

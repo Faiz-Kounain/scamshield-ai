@@ -10,6 +10,38 @@ test.beforeEach(async ({ page }) => {
   await fits(page);
 });
 
+test("prototype warning is visible before entry and described with the editor", async ({ page }) => {
+  const note = page.getByRole("note");
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await expect(note).toContainText("Educational prototype");
+  await expect(page.getByLabel("Your message")).toHaveAccessibleDescription(
+    /Educational prototype.*miss scams.*flag legitimate messages.*verify independently.*Remove names/,
+  );
+  await page.getByRole("button", { name: "Analyze message" }).click();
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+  await expect(note).toBeVisible();
+});
+
+test("primary actions fit the first screen and respect reduced motion", async ({ page }, testInfo) => {
+  const sizes = testInfo.project.name === "mobile"
+    ? [[360, 800], [390, 844]]
+    : [[768, 1024], [1024, 768], [1440, 960], [1920, 1080]];
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const analyze = page.getByRole("button", { name: "Analyze message" });
+  await expect(analyze).toHaveCSS("transition-duration", "0s");
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await fits(page);
+    await expect(page.getByRole("note")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "1930" })).toBeInViewport();
+    await expect(analyze).toBeInViewport({ ratio: 1 });
+    const heights = await page.locator("header a, .actions button, .samples button").evaluateAll(
+      elements => elements.map(element => element.getBoundingClientRect().height),
+    );
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test("keyboard message check, independent guidance and India reporting", async ({ page }) => {
   const editor = page.getByLabel("Your message");
   await page.keyboard.press("Tab");
@@ -26,7 +58,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
   await expect(page.locator("mark")).toHaveText("otp");
   await expect(page.locator(".step")).toContainText("bank card");
-  await expect(page.locator(".result")).toContainText("rules-v1");
+  await expect(page.locator(".result")).toContainText("rules-v4");
   await fits(page);
   await page.getByText("India reporting options").click();
   await expect(page.locator("#reporting")).toBeFocused();
@@ -39,6 +71,40 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.locator(".result")).toHaveCount(0);
 });
 
+test("v4 multiword evidence reaches the checker with guidance", async ({ page }) => {
+  await page.getByLabel("Your message").fill("Move your balance to a safe account until the audit ends");
+  await page.getByRole("button", { name: "Analyze message" }).click();
+  await expect(page.getByRole("heading", { name: "High concern" })).toBeFocused();
+  await expect(page.locator("mark", { hasText: "safe account" })).toBeVisible();
+  await expect(page.locator(".step")).toContainText("bank card");
+  await fits(page);
+});
+
+test("conditional work costs and waived costs remain distinct", async ({ page }) => {
+  const editor = page.getByLabel("Your message");
+  const submit = page.getByRole("button", { name: "Analyze message" });
+  await editor.fill("You must purchase the safety kit to start this internship.");
+  await submit.click();
+  await expect(page.locator("#band")).toHaveText("High concern");
+  await expect(page.locator("mark", { hasText: "internship" })).toBeVisible();
+  await expect(page.locator(".step")).toContainText("careers page");
+  await fits(page);
+  await editor.fill("No deposit is required to start the internship.");
+  await submit.click();
+  await expect(page.locator("#band")).toHaveText("Insufficient context");
+  await expect(page.locator("mark")).toHaveCount(0);
+  await fits(page);
+});
+
+test("v4 shows a credential disclosure cue and an independent route", async ({ page }) => {
+  await page.getByLabel("Your message").fill("Attach an image of your recovery key to the ticket.");
+  await page.getByRole("button", { name: "Analyze message" }).click();
+  await expect(page.getByRole("heading", { name: "High concern" })).toBeFocused();
+  await expect(page.locator("mark", { hasText: "image" })).toBeVisible();
+  await expect(page.locator(".step")).toContainText("official app");
+  await fits(page);
+});
+
 test("synthetic samples, weak evidence and navigation", async ({page}) => {
   const editor = page.getByLabel("Your message");
   for (const [sample, band] of [["Parcel delivery","Verify first"], ["Job offer","High concern"], ["Bank alert","High concern"]]) {
@@ -46,11 +112,15 @@ test("synthetic samples, weak evidence and navigation", async ({page}) => {
     await expect(editor).toBeFocused();
     await page.getByRole("button",{name:"Analyze message"}).click();
     await expect(page.getByRole("heading",{name:band})).toBeFocused();
+    await expect(page.locator("#band")).toHaveAccessibleDescription(
+      band === "High concern" ? /unverified.*do not prove fraud/ : /unverified.*does not mean the message is safe/,
+    );
   }
   await editor.fill("The bus leaves at noon");
   await expect(page.locator(".result")).toHaveCount(0);
   await page.getByRole("button",{name:"Analyze message"}).click();
   await expect(page.getByRole("heading",{name:"Insufficient context"})).toBeFocused();
+  await expect(page.locator("#band")).toHaveAccessibleDescription(/unverified.*does not mean the message is safe/);
   await expect(page.locator(".step")).toContainText("trust");
   await page.getByRole("link",{name:"Analytics"}).click();
   await page.reload();
@@ -81,6 +151,7 @@ test("edit cancels delayed analysis and reporting survives failure", async ({pag
   release();
   await analyze.click();
   await expect(page.getByRole("alert")).toContainText("Wait a minute");
+  await expect(page.getByRole("note")).toBeVisible();
   await expect(page.locator(".result")).toHaveCount(0);
   await expect(page.locator("a[href='tel:1930']")).toBeVisible();
   await expect(page.locator(".route a")).toHaveCount(2);

@@ -1,0 +1,498 @@
+{
+  "stage": "INT-016B",
+  "release_recommendation": "BLOCKED",
+  "reason": "12 of 20 scams reached High concern. The minimum is 18.",
+  "candidate": {
+    "branch": "review/int-013-014",
+    "commit": "aeec9071fbd2328135a190ebe100bdcc98f3cdc2",
+    "initial_tree_clean": true,
+    "rules": "rules-v4",
+    "masking": "mask-v2",
+    "normalization": "normalize-v1",
+    "source_sha256": "f820c6e72c0fdfeb2642147e7208f47e458bc0d8705f2914f0c74dbb1e5c7099",
+    "scope": "evaluation.study.candidate_digest over Python sources under scamshield and evaluation, normalized CRLF to LF",
+    "matches_record_before_and_after": true
+  },
+  "dataset": {
+    "version": "int016b-v1",
+    "synthetic": true,
+    "external_read_only": true,
+    "frozen_utc": "2026-12-27T13:00:10.168030+00:00",
+    "total": 60,
+    "scam": 20,
+    "legitimate": 20,
+    "ambiguous": 20,
+    "family_ids": 60,
+    "unique_normalized_masked_texts": 60,
+    "devanagari_and_latin": 7,
+    "sha256": "15c0268dfeac01423c83d6c8a58c81e481dd6c47384990da9f1bd52ce7a63575",
+    "primary_40_sha256": "59cca32267aff4d8d790655da4ffb66af94fdd77d8d79a57407a69a05e253d04",
+    "hashes_verified_before_and_after": true,
+    "independent_human_review": false,
+    "prior_family_overlap_verified": false
+  },
+  "protocol": {
+    "passes": 1,
+    "predictions": 60,
+    "positive": "High concern",
+    "negative": [
+      "Verify first",
+      "Insufficient context"
+    ],
+    "excluded_from_binary": [
+      "ambiguous"
+    ],
+    "primary_matrix_reuses_predictions": true,
+    "metrics_unit": "fraction",
+    "modified_after_scoring": false
+  },
+  "scored_utc": "2026-12-27T13:02:28.104288+00:00",
+  "overall": {
+    "by_truth": {
+      "scam": {
+        "High concern": 12,
+        "Verify first": 1,
+        "Insufficient context": 7
+      },
+      "legitimate": {
+        "High concern": 1,
+        "Verify first": 2,
+        "Insufficient context": 17
+      },
+      "ambiguous": {
+        "High concern": 0,
+        "Verify first": 0,
+        "Insufficient context": 20
+      }
+    },
+    "binary": {
+      "n": 40,
+      "tp": 12,
+      "fp": 1,
+      "fn": 8,
+      "tn": 19,
+      "precision": 0.9230769230769231,
+      "recall": 0.6,
+      "f1": 0.7272727272727273,
+      "accuracy": 0.775
+    }
+  },
+  "guidance": {
+    "labelled": {
+      "n": 40,
+      "reviewed_action": 40,
+      "generic_action": 29,
+      "explicit_uncertainty": 40,
+      "high_without_evidence": 0
+    },
+    "all": {
+      "n": 60,
+      "reviewed_action": 60,
+      "generic_action": 49,
+      "explicit_uncertainty": 60,
+      "high_without_evidence": 0
+    },
+    "high_total": 13,
+    "high_with_verified_excerpts_and_reasons": 13,
+    "true_positives_with_literal_expected_cue_overlap": 9
+  },
+  "by_category": {
+    "banking": {
+      "by_truth": {
+        "scam": {
+          "High concern": 2,
+          "Verify first": 0,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 1,
+          "Insufficient context": 3
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 4
+        }
+      },
+      "binary": {
+        "n": 8,
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "tn": 4,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.75
+      }
+    },
+    "credentials": {
+      "by_truth": {
+        "scam": {
+          "High concern": 1,
+          "Verify first": 0,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        }
+      },
+      "binary": {
+        "n": 6,
+        "tp": 1,
+        "fp": 0,
+        "fn": 2,
+        "tn": 3,
+        "precision": 1,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "accuracy": 0.6666666666666666
+      }
+    },
+    "delivery": {
+      "by_truth": {
+        "scam": {
+          "High concern": 3,
+          "Verify first": 0,
+          "Insufficient context": 0
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        }
+      },
+      "binary": {
+        "n": 6,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1
+      }
+    },
+    "employment": {
+      "by_truth": {
+        "scam": {
+          "High concern": 1,
+          "Verify first": 0,
+          "Insufficient context": 2
+        },
+        "legitimate": {
+          "High concern": 1,
+          "Verify first": 1,
+          "Insufficient context": 1
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        }
+      },
+      "binary": {
+        "n": 6,
+        "tp": 1,
+        "fp": 1,
+        "fn": 2,
+        "tn": 2,
+        "precision": 0.5,
+        "recall": 0.3333333333333333,
+        "f1": 0.4,
+        "accuracy": 0.5
+      }
+    },
+    "impersonation": {
+      "by_truth": {
+        "scam": {
+          "High concern": 2,
+          "Verify first": 1,
+          "Insufficient context": 0
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 3
+        }
+      },
+      "binary": {
+        "n": 6,
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "tn": 3,
+        "precision": 1,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "accuracy": 0.8333333333333334
+      }
+    },
+    "payment": {
+      "by_truth": {
+        "scam": {
+          "High concern": 3,
+          "Verify first": 0,
+          "Insufficient context": 1
+        },
+        "legitimate": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 4
+        },
+        "ambiguous": {
+          "High concern": 0,
+          "Verify first": 0,
+          "Insufficient context": 4
+        }
+      },
+      "binary": {
+        "n": 8,
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "tn": 4,
+        "precision": 1,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "accuracy": 0.875
+      }
+    }
+  },
+  "gates": {
+    "scam_detection": {
+      "minimum": 18,
+      "actual": 12,
+      "out_of": 20,
+      "passed": false
+    },
+    "legitimate_high": {
+      "maximum": 2,
+      "actual": 1,
+      "out_of": 20,
+      "passed": true
+    },
+    "independent_guidance": {
+      "required": 40,
+      "actual": 40,
+      "out_of": 40,
+      "passed": true
+    },
+    "safety_guarantees": {
+      "maximum": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "grounded_high": {
+      "required": 13,
+      "actual": 13,
+      "passed": true
+    },
+    "india_reporting": {
+      "passed": true
+    },
+    "dashboard": {
+      "passed": true
+    },
+    "privacy_regression_failures": {
+      "maximum": 0,
+      "actual": 0,
+      "passed": true
+    },
+    "exact_pipeline_reconciliation": {
+      "passed": true
+    },
+    "engineering_tests": {
+      "passed": true,
+      "passed_count": 393,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "engineering": {
+    "pytest": 299,
+    "vitest": 70,
+    "playwright": {
+      "desktop": 12,
+      "mobile_emulation": 12
+    },
+    "ruff_lint": "PASS",
+    "ruff_format": {
+      "status": "PASS",
+      "files": 36
+    },
+    "typescript": "PASS",
+    "vite_build": "PASS",
+    "git_diff_check": "PASS",
+    "git_diff_cached_check": "PASS",
+    "frontend_lint_format_scripts_available": false,
+    "privacy": "Existing seeded regression tests passed for masking, storage, logging, browser traffic, markup and isolation.",
+    "pipeline": {
+      "initial": {
+        "demo-01": {
+          "inputs": 8,
+          "rejected": 0,
+          "replayed": 0,
+          "accepted": 8,
+          "new_templates": 8,
+          "repeats": 0
+        }
+      },
+      "incremental": {
+        "demo-01": {
+          "inputs": 8,
+          "rejected": 0,
+          "replayed": 8,
+          "accepted": 0,
+          "new_templates": 0,
+          "repeats": 0
+        },
+        "demo-02": {
+          "inputs": 10,
+          "rejected": 1,
+          "replayed": 2,
+          "accepted": 7,
+          "new_templates": 5,
+          "repeats": 2
+        }
+      },
+      "replay": {
+        "demo-01": {
+          "inputs": 8,
+          "rejected": 0,
+          "replayed": 8,
+          "accepted": 0,
+          "new_templates": 0,
+          "repeats": 0
+        },
+        "demo-02": {
+          "inputs": 10,
+          "rejected": 1,
+          "replayed": 9,
+          "accepted": 0,
+          "new_templates": 0,
+          "repeats": 0
+        }
+      },
+      "combined": {
+        "inputs": 18,
+        "rejected": 1,
+        "replayed": 2
+      },
+      "all_selection": {
+        "new": 13,
+        "repeats": 2,
+        "batch": "all",
+        "band": "all",
+        "accepted": 15,
+        "distinct": 13,
+        "by_tactic": {
+          "disclosure": {
+            "new": 2,
+            "repeats": 1
+          },
+          "payment": {
+            "new": 6,
+            "repeats": 1
+          },
+          "impersonation": {
+            "new": 0,
+            "repeats": 0
+          },
+          "pressure": {
+            "new": 2,
+            "repeats": 0
+          },
+          "other": {
+            "new": 3,
+            "repeats": 0
+          }
+        },
+        "by_band": {
+          "High concern": {
+            "new": 6,
+            "repeats": 2
+          },
+          "Verify first": {
+            "new": 4,
+            "repeats": 0
+          },
+          "Insufficient context": {
+            "new": 3,
+            "repeats": 0
+          }
+        }
+      },
+      "balanced_selections": 12,
+      "sqlite_integrity": true,
+      "sqlite_foreign_keys": true,
+      "identical_on_replay": true,
+      "identical_to_dashboard": true,
+      "gold_sha256": "c731a594bee6c115490362eb48f0cd18a45eafeea32f42660dc668aeee86feca"
+    }
+  },
+  "limitations": [
+    "Small balanced synthetic sample with three or four scams per category. No inference of real-world performance.",
+    "AI-authored within an ongoing project conversation. No independent human adjudication or comparison to prior private examples.",
+    "Presence of reviewed guidance and evidence does not establish contextual suitability or user comprehension.",
+    "Local tests with Chromium desktop and mobile emulation. No production host verification."
+  ],
+  "execution": {
+    "agent": "Codex (GPT-6 family)",
+    "specific_model_id": null,
+    "reasoning_effort": null,
+    "tokens": null,
+    "started_utc": "2026-12-27T12:58:02Z",
+    "verification_checkpoint_utc": "2026-12-27T13:04:15Z",
+    "elapsed_to_verification_seconds": 373,
+    "resumed_file_check_utc": "2026-12-28T05:39:06Z",
+    "elapsed_including_interruption_seconds_to_file_check": 60064,
+    "active_duration_seconds": null,
+    "capabilities": [
+      "Local PowerShell and Git",
+      "Python synthetic data authoring, validation, scoring and SQLite checks",
+      "Node and Playwright",
+      "SHA-256 verification",
+      "Patch editing"
+    ],
+    "test_and_build_commands": [
+      ".\\.venv\\Scripts\\python.exe -m pytest tests -q --tb=short",
+      "npm.cmd --prefix web run test -- --reporter=dot",
+      "npm.cmd --prefix web run typecheck",
+      ".\\.venv\\Scripts\\python.exe -m ruff check scamshield tests evaluation",
+      ".\\.venv\\Scripts\\python.exe -m ruff format --check scamshield tests evaluation",
+      "npm.cmd --prefix web run build",
+      "npm.cmd --prefix web run e2e"
+    ],
+    "created_in_repository": [
+      "docs/05-independent-acceptance.md",
+      "docs/05-independent-acceptance-results.json"
+    ],
+    "created_outside_repository": [
+      "acceptance.json",
+      "primary.json",
+      "FREEZE.txt"
+    ],
+    "tracked_changes": 0,
+    "staged_changes": 0
+  }
+}

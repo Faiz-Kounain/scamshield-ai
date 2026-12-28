@@ -56,3 +56,12 @@ def test_redaction(prefix, seed, token, caplog):
 def test_preserve_context():
     text = "Never share your code. Pay a deposit to unlock your interview."
     assert mask_text(text) == text
+
+
+@pytest.mark.parametrize(
+    "separator", [" ", "\u200b", "\u2013"], ids=["space", "zwsp", "dash"]
+)
+def test_grouped_otp_has_no_residual_digits(separator):
+    message = "OTP " + separator.join(("98", "76", "12"))
+    residual = sum(char.isdigit() for char in mask_text(message))
+    assert residual == 0

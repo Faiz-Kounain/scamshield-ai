@@ -10,7 +10,7 @@ function demo() {
     classifier_mode: "production",
     production_ready: true,
     schema_version: "2",
-    rules_version: "rules-v1",
+    rules_version: "rules-v4",
     batches: ["demo-01", "demo-02"],
     intake: { inputs: 0, replayed: 0, rejected: 0 },
     selections: ["all", "demo-01", "demo-02"].flatMap(batch =>
@@ -33,6 +33,9 @@ test.each([
   { production_ready: false },
   { schema_version: "1" },
   { rules_version: "unknown" },
+  { rules_version: "rules-v1" },
+  { rules_version: "rules-v2" },
+  { rules_version: "rules-v3" },
   { batches: ["demo-01", "demo-01"] },
   { intake: null },
   { intake: { inputs: 1, rejected: 0, replayed: 0 } },
