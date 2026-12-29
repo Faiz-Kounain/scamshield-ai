@@ -648,6 +648,7 @@ def test_ambiguous_bronze_inputs_are_rejected(paths):
         ("version", "rules-v1"),
         ("version", "rules-v2"),
         ("version", "rules-v3"),
+        ("version", "rules-v4"),
     ],
 )
 def test_incompatible_history_cannot_be_extended(paths, column, legacy):

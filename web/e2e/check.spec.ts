@@ -58,7 +58,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
   await expect(page.locator("mark")).toHaveText("otp");
   await expect(page.locator(".step")).toContainText("bank card");
-  await expect(page.locator(".result")).toContainText("rules-v4");
+  await expect(page.locator(".result")).toContainText("rules-v5");
   await fits(page);
   await page.getByText("India reporting options").click();
   await expect(page.locator("#reporting")).toBeFocused();
@@ -127,6 +127,17 @@ test("synthetic samples, weak evidence and navigation", async ({page}) => {
   await expect(page.getByText(/Synthetic data/)).toBeVisible();
   await page.locator("nav a").first().click();
   await expect(editor).toHaveValue("");
+  await fits(page);
+});
+
+test("offer analysis separates the evidence from the caution", async ({ page }) => {
+  await page.getByLabel("Your message").fill("Today only! Limited stock. Click the link for a discount.");
+  await page.getByRole("button", {name:"Analyze message"}).click();
+  await expect(page.locator("#band")).toHaveText("Verify first");
+  await expect(page.locator("#analysis-summary")).toContainText("destination");
+  await expect(page.locator("#uncertainty")).toContainText("does not mean");
+  await expect(page.locator("mark", {hasText:"limited stock"})).toBeVisible();
+  await expect(page.locator(".step")).toContainText("offer");
   await fits(page);
 });
 

@@ -245,3 +245,25 @@ node_modules/
 playwright-report/
 test-results/
 coverage/
+
+# Private evaluation intake and local spreadsheet copies
+*.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.ods
+*.csv
+*.tsv
+*collection*.jsonl
+*collection*.json
+*acceptance*.jsonl
+*acceptance*.json
+!docs/05-independent-acceptance-results.json
+
+# Offline batch custody and evaluation reports
+custodian.json
+lock.json
+opened.json
+complete.json
+signoff.json
+batch-private*/

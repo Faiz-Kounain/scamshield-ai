@@ -4,7 +4,7 @@ import re
 from enum import StrEnum, unique
 from typing import NamedTuple
 
-RULES_VERSION = "rules-v4"
+RULES_VERSION = "rules-v5"
 
 
 @unique
@@ -204,6 +204,51 @@ class CueId(StrEnum):
     SCREENSHOT = "screenshot"
     PHOTO = "photo"
     IMAGE = "image"
+    VALID_FOR = "valid_for"
+    ENDS_IN = "ends_in"
+    ENDS_TODAY = "ends_today"
+    AUTHENTICATOR = "authenticator"
+    DIGITS = "digits"
+    REMAINING = "remaining"
+    MINS = "mins"
+    ACT_NOW = "act_now"
+    LIMITED = "limited"
+    LAST = "last"
+    FEW = "few"
+    SALE = "sale"
+    DISCOUNT = "discount"
+    LIMITED_TIME = "limited_time"
+    TODAY_ONLY = "today_only"
+    SIRF = "sirf"
+    TONIGHT = "tonight"
+    MIDNIGHT = "midnight"
+    EXPIRES = "expires"
+    QUICK = "quick"
+    ABHI = "abhi"
+    SHOP = "shop"
+    LOCKED = "locked"
+    BAND = "band"
+    KYC = "kyc"
+    RESTORE = "restore"
+    REACTIVATE = "reactivate"
+    RESTRICTED = "restricted"
+    ACCOUNT_LINK = "account_link"
+    SUPERVISOR = "supervisor"
+    SKIP = "skip"
+    BHEJO = "bhejo"
+    NAUKRI = "naukri"
+    TELL_HI = "tell_hi"
+    JAMA = "jama"
+    JOINING = "joining"
+    FIRST_HI = "first_hi"
+    BONUS = "bonus"
+    ALONG = "along"
+    SIGN_CODE = "sign_code"
+    GUARANTEED = "guaranteed"
+    RISK_FREE = "risk_free"
+    INVEST = "invest"
+    FUND_OFFER = "fund_offer"
+    SHARE_HI = "share_hi"
 
 
 class Template(NamedTuple):
@@ -223,7 +268,126 @@ KNOWN = "Pause and call the person on a number you already have, away from this 
 CODE_CHECK = "Keep the code private. Open the official app independently or, for banking, call the number on your bank card."
 HIRING = "Pause payment. Check the role through the employer's published careers page or your campus placement office."
 PAYMENT_CHECK = "Pause the transaction. Open a payment app you trust directly and check whether money would leave your account."
+MERCHANT = "Open the retailer's app or type its known address yourself. Check the offer and terms there."
+INVEST_CHECK = "Check the investment and provider through the relevant regulator's public register, opened independently. Pause any transfer."
 TEMPLATES = {
+    CueId.VALID_FOR: Template(
+        "valid for", "The offer has a short time limit.", MERCHANT
+    ),
+    CueId.ENDS_IN: Template(
+        "ends in", "A short countdown can discourage checks.", CHECK
+    ),
+    CueId.ENDS_TODAY: Template(
+        "ends today", "A same-day deadline can create pressure.", CHECK
+    ),
+    CueId.AUTHENTICATOR: Template(
+        "authenticator",
+        "An authenticator can generate private sign-in codes.",
+        CODE_CHECK,
+    ),
+    CueId.DIGITS: Template(
+        "digits",
+        "The sender asks you to relay digits from an authenticator.",
+        CODE_CHECK,
+    ),
+    CueId.REMAINING: Template(
+        "left", "A low remaining quantity can create pressure to act.", MERCHANT
+    ),
+    CueId.MINS: Template("mins", "A short deadline can discourage checks.", CHECK),
+    CueId.ACT_NOW: Template("act now", "The message urges immediate action.", CHECK),
+    CueId.LIMITED: Template(
+        "limited stock", "A stock limit can push a quick purchase.", MERCHANT
+    ),
+    CueId.LAST: Template(
+        "last chance", "A final opportunity can discourage comparison.", MERCHANT
+    ),
+    CueId.FEW: Template(
+        "only a few left", "Scarcity can put pressure on a decision.", MERCHANT
+    ),
+    CueId.SALE: Template("sale", "The message promotes a sale.", MERCHANT),
+    CueId.DISCOUNT: Template(
+        "discount", "A discount can be an incentive to act.", MERCHANT
+    ),
+    CueId.LIMITED_TIME: Template(
+        "limited time", "The offer uses a time limit.", MERCHANT
+    ),
+    CueId.TODAY_ONLY: Template(
+        "today only", "The offer sets a same-day deadline.", MERCHANT
+    ),
+    CueId.SIRF: Template(
+        "sirf aaj", "The offer is described as available only today.", MERCHANT
+    ),
+    CueId.TONIGHT: Template(
+        "ends tonight", "The deadline leaves little time to check.", CHECK
+    ),
+    CueId.MIDNIGHT: Template("before midnight", "The message sets a deadline.", CHECK),
+    CueId.EXPIRES: Template("expires", "An expiry can create pressure to act.", CHECK),
+    CueId.QUICK: Template("jaldi", "The wording urges a quick decision.", CHECK),
+    CueId.ABHI: Template("abhi", "The message calls for action now.", CHECK),
+    CueId.SHOP: Template(
+        "shop here", "The message directs you to a shopping destination.", MERCHANT
+    ),
+    CueId.LOCKED: Template("locked", "The message describes a loss of access.", CARD),
+    CueId.BAND: Template(
+        "band ho jayega", "The wording threatens a loss of access.", CARD
+    ),
+    CueId.KYC: Template("kyc", "The message refers to identity verification.", CARD),
+    CueId.RESTORE: Template(
+        "restore", "The message directs you to restore access.", CARD
+    ),
+    CueId.REACTIVATE: Template(
+        "reactivate", "The request concerns restoring access.", CARD
+    ),
+    CueId.RESTRICTED: Template(
+        "restricted", "The message mentions restricted access.", CARD
+    ),
+    CueId.ACCOUNT_LINK: Template(
+        "account", "An account access issue is linked to a supplied destination.", CARD
+    ),
+    CueId.SUPERVISOR: Template(
+        "supervisor", "The message invokes a workplace role.", DIRECTORY
+    ),
+    CueId.SKIP: Template(
+        "skip approval", "The request discourages normal approval checks.", DIRECTORY
+    ),
+    CueId.NAUKRI: Template(
+        "naukri", "The message ties a payment to employment.", HIRING
+    ),
+    CueId.BHEJO: Template("bhejo", "The wording asks you to send something.", CHECK),
+    CueId.TELL_HI: Template(
+        "batao", "The wording asks you to disclose information.", CODE_CHECK
+    ),
+    CueId.JAMA: Template("jama karo", "The wording asks for a deposit.", HIRING),
+    CueId.JOINING: Template(
+        "joining letter", "The message links a charge to a hiring document.", HIRING
+    ),
+    CueId.FIRST_HI: Template("pehle", "The message asks for payment first.", HIRING),
+    CueId.BONUS: Template(
+        "bonus", "A bonus is tied to an advance cost.", PAYMENT_CHECK
+    ),
+    CueId.ALONG: Template(
+        "pass along", "The message asks you to relay information.", CODE_CHECK
+    ),
+    CueId.SIGN_CODE: Template(
+        "sign-in code", "The request involves a private login code.", CODE_CHECK
+    ),
+    CueId.GUARANTEED: Template(
+        "guaranteed returns",
+        "A promise of certain gains deserves scrutiny.",
+        INVEST_CHECK,
+    ),
+    CueId.RISK_FREE: Template(
+        "risk-free", "The offer downplays investment risk.", INVEST_CHECK
+    ),
+    CueId.INVEST: Template(
+        "invest", "The message encourages an investment.", INVEST_CHECK
+    ),
+    CueId.FUND_OFFER: Template(
+        "investment", "The message describes an investment opportunity.", INVEST_CHECK
+    ),
+    CueId.SHARE_HI: Template(
+        "share karo", "The request asks you to share private information.", CODE_CHECK
+    ),
     CueId.VACANCY: Template(
         "vacancy", "A charge is linked to getting a vacancy.", HIRING
     ),
@@ -569,7 +733,9 @@ TEMPLATES = {
         "disconnected", "The message threatens loss of service.", CHECK
     ),
     CueId.NOW: Template("now", "The request creates time pressure.", CHECK),
-    CueId.LINK: Template("link", "The message asks you to use a link.", CHECK),
+    CueId.LINK: Template(
+        "link", "A supplied link can lead outside a trusted service.", CHECK
+    ),
     CueId.LOGIN: Template("sign in", "The message directs you to sign in.", CHECK),
     CueId.PARCEL: Template(
         "parcel", "A delivery charge is associated with a parcel.", RETAILER

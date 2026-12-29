@@ -79,7 +79,7 @@ def test_screenshot_request_is_text_only_and_masked(caplog):
         main.create_app(),
         payload("Send a screenshot of your OTP " + seed + " to this number."),
     )
-    assert status == 200 and data["rulesVersion"] == "rules-v4"
+    assert status == 200 and data["rulesVersion"] == "rules-v5"
     assert data["band"] == "High concern"
     assert "screenshot" in [cue["excerpt"] for cue in data["cues"]]
     assert seed not in str(data) + caplog.text
