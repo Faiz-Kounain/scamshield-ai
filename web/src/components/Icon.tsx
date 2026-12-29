@@ -1,4 +1,11 @@
-﻿const paths = {
+const paths = {
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  menu: "M3 6h18M3 12h18M3 18h18",
+  right: "M4 12h16m-6-6 6 6-6 6",
+  trend: "M3 19 10 12l4 4 7-11m-7 0h7v7",
+  tag: "M3 3h9l9 9-9 9-9-9Zm5 5h.1",
+  user: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 5 0 0 1 16 0v2Z",
+  pay: "M2 5h20v14H2ZM2 10h20M6 15h3",
   reset: "M3 10a9 9 0 1 1 2 8M3 4v6h6",
   layers: "m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5",
   data: "M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0Zm0 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0",

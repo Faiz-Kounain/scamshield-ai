@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Icon, type IconName } from "../components/Icon";
+import { Hero } from "../components/Hero";
+import { Helpline } from "../components/Reporting";
 import { Result } from "../components/Result";
 import { analyze, limit, prepare, type Analysis } from "../analysis";
 
@@ -72,20 +74,25 @@ export function CheckMessage() {
       : { status: "error", message: outcome.error, invalid: false });
   }
 
-  return (
+  function restart() {
+    edit("");
+    input.current?.focus({ preventScroll: true });
+    input.current?.scrollIntoView?.({ block: "center" });
+  }
+
+  const checker = (
     <section className="card checker" aria-labelledby="checker-title">
       <h2 id="checker-title"><Icon name="message" />Check a message</h2>
       <div className="prototype" role="note" id="prototype">
-        <Icon name="info" />
-        <p><strong>Educational prototype</strong> Use fictional examples only. This checker can miss scams
-          or flag legitimate messages by mistake. Always verify independently before acting.</p>
+        <p><strong><a href="#faq">Educational prototype</a></strong> Use fictional examples only. This checker can miss scams
+          or flag legitimate messages by mistake. Always <a href="#safety">verify independently</a> before acting.</p>
       </div>
       <form onSubmit={submit} autoComplete="off" method="post">
-        <label htmlFor="message">Your message</label>
+        <label className="sr-only" htmlFor="message">Your message</label>
         <div className="editor">
           <textarea ref={input} id="message" rows={4} value={message} autoComplete="off" spellCheck={false}
             autoCorrect="off" translate="no" autoCapitalize="off" dir="auto" lang="en"
-            placeholder="Try a fictional SMS, WhatsApp message or email…"
+            placeholder="Paste a fictional SMS, WhatsApp message or email…"
             aria-invalid={invalid} aria-describedby="prototype privacy counter error"
             onChange={e => edit(e.currentTarget.value)} />
           <span id="counter">{count.toLocaleString("en-US")} / 2,000</span>
@@ -97,26 +104,36 @@ export function CheckMessage() {
             {pending ? <span className="spinner" /> : <Icon name="scan" />}
             {pending ? "Analyzing…" : "Analyze message"}
           </button>
-          <button type="button" className="clear" onClick={() => { edit(""); input.current?.focus(); }}>
+          <button type="button" className="clear" onClick={restart}>
             <Icon name="clear" />Clear
           </button>
         </div>
+        <div className="samples">
+          <h3>Try an example</h3>
+          <div>
+            {examples.map(example => (
+              <button key={example.label} type="button" onClick={() => {
+                edit(example.text);
+                input.current?.focus();
+              }}>
+                <Icon name={example.icon} />{example.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <span className="sr-only" role="status">{pending ? "Analyzing message…" : ""}</span>
       </form>
-      {state.status === "complete" && <Result data={state.data} />}
-      <div className="samples">
-        <h3>Try an example</h3>
-        <div>
-          {examples.map(example => (
-            <button key={example.label} type="button" onClick={() => {
-              edit(example.text);
-              input.current?.focus();
-            }}>
-              <Icon name={example.icon} />{example.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </section>
   );
+
+  return <>
+    <div className="hero">
+      <div className="wrap workspace">
+        <Hero />
+        <Helpline />
+        {checker}
+      </div>
+    </div>
+    {state.status === "complete" && <Result data={state.data} onRestart={restart} />}
+  </>;
 }
