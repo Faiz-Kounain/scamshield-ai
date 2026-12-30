@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Comparison } from "../components/Comparison";
+import { downloadSelection } from "../export";
 import { bands } from "../analysis";
 import { categories, loadSnapshot, tactics, total, type Counts, type Snapshot } from "../analytics";
 import { Icon, type IconName } from "../components/Icon";
@@ -8,6 +10,7 @@ type Entry = { label: string; counts: Counts };
 function Chart({ title, entries, scale }: { title: string; entries: Entry[]; scale: number }) {
   const [order, setOrder] = useState<"default" | "highest" | "lowest">("default");
   const label = order === "default" ? "By count" : order === "highest" ? "Highest first" : "Lowest first";
+  const size = entries.reduce((sum, entry) => sum + total(entry.counts), 0);
   const rows = order === "default" ? entries : [...entries].sort((a, b) => {
     const difference = total(b.counts) - total(a.counts);
     return order === "highest" ? difference : -difference;
@@ -35,7 +38,9 @@ function Chart({ title, entries, scale }: { title: string; entries: Entry[]; sca
             <tr key={label}>
               <th scope="row">
                 <div className="measure">
-                  {label}
+                  <span>{label}
+                    {size > 0 && <small className="group-share">{(100 * total(counts) / size).toFixed(1)}% of selection</small>}
+                  </span>
                   <span className="track" aria-hidden="true">
                     <span style={{ width: `${scale ? 100 * counts.new / scale : 0}%` }} />
                     <span style={{ width: `${scale ? 100 * counts.repeats / scale : 0}%` }} />
@@ -53,14 +58,17 @@ function Chart({ title, entries, scale }: { title: string; entries: Entry[]; sca
   );
 }
 
-function Metric({ label, value, icon, detail }: {
-  label: string; value: number; icon: IconName; detail: string;
+function Metric({ label, value, icon, detail, sampleSize }: {
+  label: string; value: number; icon: IconName; detail: string; sampleSize?: number;
 }) {
   return (
     <div className="card metric">
       <h2>{label}</h2>
       <span className="metric-icon"><Icon name={icon} /></span>
       <strong>{value}</strong>
+      {sampleSize !== undefined && sampleSize > 0 && (
+        <span className="share">{(100 * value / sampleSize).toFixed(1)}% of selection</span>
+      )}
       <p>{detail}</p>
     </div>
   );
@@ -100,10 +108,10 @@ function Dashboard({ data }: { data: Snapshot }) {
         <button type="button" onClick={reset}><Icon name="reset" />Reset filters</button>
       </div>
       <div className="metrics">
-        <Metric label="Total analyzed" value={row.accepted} icon="message" detail="Demo messages" />
-        <Metric label={bands[0]} value={total(risks[0].counts)} icon="alert" detail="Strong warning signs" />
-        <Metric label={bands[1]} value={total(risks[1].counts)} icon="scan" detail="Check independently" />
-        <Metric label={bands[2]} value={total(risks[2].counts)} icon="info" detail="Too little information" />
+        <Metric label="Total analyzed" value={row.accepted} icon="message" detail={`${row.distinct} distinct templates`} />
+        <Metric sampleSize={row.accepted} label={bands[0]} value={total(risks[0].counts)} icon="alert" detail="Strong warning signs" />
+        <Metric sampleSize={row.accepted} label={bands[1]} value={total(risks[1].counts)} icon="scan" detail="Check independently" />
+        <Metric sampleSize={row.accepted} label={bands[2]} value={total(risks[2].counts)} icon="info" detail="Too little information" />
       </div>
       <div role="status" className={row.accepted ? "sr-only" : "empty"}>
         {row.accepted
@@ -119,13 +127,43 @@ function Dashboard({ data }: { data: Snapshot }) {
         <Chart title="Scam categories" entries={groups} scale={scale} />
       </div>
       <p className="definition"><Icon name="info" />Both charts use the same scale. New counts the first appearance of a template across all batches. Later occurrences count as repeats.</p>
+      <div className="explore">
+        <h2>Explore the sample</h2>
+        <button type="button" onClick={() => downloadSelection(row)}>
+          <Icon name="download" />Export filtered CSV
+        </button>
+      </div>
+      <Comparison data={data} row={row} setBatch={setBatch} setBand={setBand} />
       <section className="card pipeline" aria-labelledby="pipeline-title">
-        <h2 id="pipeline-title">Synthetic data pipeline <small>All batches · All risk bands</small></h2>
+        <h2 id="pipeline-title">Offline pipeline <small>All batches · All risk bands</small></h2>
+        <p className="balance"><Icon name="check" />Pipeline reconciliation</p>
+        <p>{data.intake.inputs} inputs = {data.intake.rejected} rejected + {data.intake.replayed} replays + {full.accepted} accepted</p>
+        <p>{full.accepted} accepted = {full.distinct} distinct templates + {full.repeats} repeats</p>
+        <p className="distinction">A replay has an already processed source ID and is skipped. A repeated template has a new ID with the same normalised masked text and counts as an accepted record.</p>
         <ol>
-          <li><Icon name="data" /><div><h3>Bronze</h3><p>{data.intake.inputs} rows read · {data.intake.rejected} rejected</p></div></li>
-          <li><Icon name="layers" /><div><h3>Silver</h3><p>{full.accepted} accepted · {data.intake.replayed} replays skipped</p></div></li>
-          <li><Icon name="chart" /><div><h3>Gold</h3><p>{full.distinct} templates · {full.repeats} repeats</p></div></li>
+          <li>
+            <Icon name="data" />
+            <details>
+              <summary>Bronze <span>{data.intake.inputs} rows read · {data.intake.rejected} rejected</span></summary>
+              <p>Validate required batch fields and separate rejected rows before processing.</p>
+            </details>
+          </li>
+          <li>
+            <Icon name="layers" />
+            <details>
+              <summary>Silver <span>{full.accepted} accepted · {data.intake.replayed} replayed IDs skipped</span></summary>
+              <p>Mask identifiers, skip completed IDs and group templates by normalised masked text in batch order.</p>
+            </details>
+          </li>
+          <li>
+            <Icon name="chart" />
+            <details>
+              <summary>Gold <span>{full.distinct} templates · {full.repeats} repeats</span></summary>
+              <p>Check the totals and publish only aggregate counts for each filter combination.</p>
+            </details>
+          </li>
         </ol>
+        <a className="jump" href="/#technology">How the pipeline works <Icon name="right" /></a>
       </section>
     </>
   );
@@ -156,9 +194,9 @@ export function Analytics() {
 
   return (
     <div className="wrap dashboard">
+      <p className="eyebrow">Synthetic data — demo only</p>
       <div className="dashboard-title">
         <h1>Message analytics</h1>
-        <strong className="demo"><Icon name="data" />Synthetic demo data — not real-world statistics.</strong>
       </div>
       <p className="subtitle">Live checks are excluded. No risk band confirms that a message is safe.</p>
       {failed ? <div className="card feedback" role="alert">

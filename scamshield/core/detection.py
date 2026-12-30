@@ -1,10 +1,11 @@
-"""Deterministic English rules over masked clauses, shared by HTTP and Silver."""
+"""Deterministic contextual rules over masked clauses, shared by HTTP and Silver."""
 
 import re
 from collections.abc import Iterator
 from typing import NamedTuple, Protocol
 
 from .conditions import financial_condition, incidental_cost
+from .context import relate
 from .contracts import (
     AnalysisRequest,
     AnalysisResult,
@@ -13,6 +14,7 @@ from .contracts import (
     analyze_request,
 )
 from .cues import RULES_VERSION, TEMPLATES, CueId, evidence_pattern
+from .signals import scope
 
 
 # Ordered groups also define the single primary tactic for analytics.
@@ -20,12 +22,13 @@ class Decision(NamedTuple):
     band: RiskBand
     tactic: Tactic
     cue_ids: tuple[CueId, ...]
+    excerpts: tuple[str, ...] = ()
 
 
 _QUOTES = re.compile(r"""“[^”]*”|"[^"]*"|(?<!\w)'[^']*'(?!\w)|‘[^’]*’""")
 _BOUNDARY = re.compile(r"[.!?;\n]+|,\s*|\b(?:but|however|instead|then|and)\b")
 _WARNING = re.compile(
-    r"\b(?:never|not|no need to|avoid|don['’]?t|won['’]?t|cannot|can['’]?t|"
+    r"\b(?:mat(?= (?:bhejo|batao|karo|do|share|dena))|nahi|nahin|never|not|no need to|avoid|don['’]?t|won['’]?t|cannot|can['’]?t|"
     r"beware|warning|scam example|fraud alert|scammers?|fraudsters?|"
     r"no legitimate|no bank|no company|no employer|no recruiter|should refuse|is a scam|is fraudulent|refuse to|no one|"
     r"no (?:upfront |registration |processing |joining )?(?:payment|fees?|charge|purchase|bond|deposit)|would never)\b"
@@ -107,10 +110,11 @@ _THREAT = re.compile(
 )
 _ROLE = re.compile(
     r"\b(?:i am|i'm|this is|from|on behalf of|as|your) (?:the |your )?"
-    r"(?:local |finance |hr |customer |police )?(manager|boss|ceo|bank|director|police|officer|support|recruiter|courier|friend|family)\b|"
+    r"(?:local |finance |hr |customer |police )?(supervisor|manager|boss|ceo|bank|director|police|officer|support|recruiter|courier|friend|family)\b|"
     r"\b(?:new number|(?:police|officer|support|director|courier) (?:speaking|here))\b"
 )
 _ROLES = (
+    CueId.SUPERVISOR,
     CueId.MANAGER,
     CueId.BOSS,
     CueId.CEO,
@@ -126,7 +130,7 @@ _ROLES = (
     CueId.RELATIVE,
 )
 _EDUCATION = re.compile(
-    r"\b(?:quiz(?=\s*:)|training example|security lesson|practice question|scam awareness|"
+    r"\b(?:quiz(?=\s*:)|training example|security training|security lesson|practice question|scam awareness|"
     r"should (?:i|we|you)|would you ever|why (?:would|should)|is it (?:safe|okay|ok) to|"
     r"how to (?:spot|avoid|recognize|recognise))\b"
 )
@@ -157,7 +161,7 @@ _LINK = re.compile(
     r"\b(?:click|tap|visit|open|follow|log in|sign in|verify|use|update)\b.{0,48}(?:\blink\b|https?://|www\.|\[url\])"
 )
 _PRESSURE = re.compile(
-    r"\b(?:urgent|urgently|immediately|asap|right now|act now|hurry|within \d+ minutes?)\b"
+    r"\b(?:urgent|urgently|immediately|asap|right now|act now|hurry|within \d+ (?:minutes?|mins))\b"
 )
 
 
@@ -376,9 +380,13 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
             r"\b(?:unlock|claim|release|obtain|receive|processing fee)\b", clause
         ):
             high_payment |= cite(Tactic.PAYMENT, context, CueId.REFUND)
-        if _ROLE.search(context) and (
-            _PRESSURE.search(clause)
-            or re.search(r"\b(?:emergency|gift cards?|fine)\b", clause)
+        if (
+            _ROLE.search(context)
+            and not incidental_cost(clause)
+            and (
+                _PRESSURE.search(clause)
+                or re.search(r"\b(?:emergency|gift cards?|fine)\b", clause)
+            )
         ):
             high_payment |= cite(Tactic.IMPERSONATION, context, *_ROLES)
         if re.match(r"^(?:or |otherwise |else )", following) and _THREAT.search(
@@ -395,6 +403,7 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
                 CueId.QUIET,
                 CueId.BYPASS,
                 CueId.DISCREET,
+                CueId.SKIP,
             )
         if _CONFIDENTIAL.search(clause) or threat:
             high_payment = True
@@ -405,6 +414,31 @@ def _payment_risk(clause: str, context: str, following: str, cite: _Cite) -> boo
 
 def _access_risk(clause: str, context: str, cite: _Cite) -> None:
     """Collect explicit disclosure cues, including a request referring back to a secret."""
+    spoken = re.search(
+        r"\b(?:read (?:me|us|out)|tell (?:me|us)|send (?:me|us)) (?:the )?"
+        r"(?:(?:four|six|eight|\d) )?digits (?:on|in|from) (?:the |your )?authenticator\b",
+        clause,
+    )
+    if spoken and cite(Tactic.DISCLOSURE, spoken[0], CueId.DIGITS):
+        cite(Tactic.DISCLOSURE, spoken[0], CueId.AUTHENTICATOR)
+    for relay in re.finditer(
+        r"\b(?:pass along|relay|forward|send|read out|give me) (?:the |your )?"
+        r"(sign-in code|verification code|login code|otp|pin|passcode|password)\b",
+        clause,
+    ):
+        if _PUBLIC_MATERIAL.match(clause[relay.end() :]):
+            continue
+        if cite(
+            Tactic.DISCLOSURE,
+            relay[0],
+            CueId.SIGN_CODE,
+            CueId.TOKEN,
+            CueId.OTP,
+            CueId.PIN,
+            CueId.PASS,
+            CueId.SECRET,
+        ):
+            cite(Tactic.DISCLOSURE, relay[0], CueId.ALONG)
     for request in _TRANSMIT.finditer(clause):
         if _PUBLIC_MATERIAL.match(clause[request.end() :]):
             continue
@@ -495,7 +529,129 @@ def _access_risk(clause: str, context: str, cite: _Cite) -> None:
             cite(Tactic.OTHER, clause, CueId.IDENTITY)
 
 
-def classify(masked_text: str) -> Decision:
+_OFFER_CUES = (
+    CueId.LIMITED,
+    CueId.LAST,
+    CueId.FEW,
+    CueId.LIMITED_TIME,
+    CueId.TODAY_ONLY,
+    CueId.SIRF,
+    CueId.DISCOUNT,
+    CueId.SALE,
+)
+_DEADLINES = (CueId.TONIGHT, CueId.MIDNIGHT, CueId.EXPIRES, CueId.QUICK, CueId.ABHI)
+_ACCOUNT_LOSS = (
+    CueId.LOCKED,
+    CueId.RESTRICTED,
+    CueId.BAND,
+    CueId.BLOCK,
+    CueId.FROZEN,
+    CueId.SUSPEND,
+    CueId.BLOCKED,
+    CueId.DECLINE,
+    CueId.FREEZE,
+)
+_ACCOUNT_ACTION = (
+    CueId.RESTORE,
+    CueId.REACTIVATE,
+    CueId.UPDATE,
+    CueId.VERIFY,
+    CueId.LOG_IN,
+    CueId.LOGIN,
+)
+_HINGLISH_SECRET = re.compile(
+    r"\b(otp|pin|cvv|password|passcode)\b (?:mujhe |humein |hame |jaldi |abhi |yahan |please ){0,3}"
+    r"(bhejo|batao|share karo)\b"
+)
+
+
+def _contextual_risk(clause: str, previous: str, cite: _Cite) -> bool:
+    """Escalate a linked account threat or hiring cost. Pressure alone stays weak."""
+    if re.search(
+        r"\bonly \d{1,3} (?:items? |seats? |spots? |tickets? )?left\b", clause
+    ):
+        cite(Tactic.PRESSURE, clause, CueId.REMAINING)
+    if re.search(
+        r"\b(?:valid for|ends in) (?:only )?\d{1,2} (?:mins?|minutes?|hours?|hrs?)\b",
+        clause,
+    ):
+        cite(Tactic.PRESSURE, clause, CueId.ENDS_IN, CueId.VALID_FOR)
+    cite(Tactic.PRESSURE, clause, CueId.ACT_NOW, CueId.ENDS_TODAY, *_DEADLINES)
+    cite(Tactic.PRESSURE, clause, *_OFFER_CUES)
+    if re.search(r"\b(?:invest|investment|trading|returns)\b", clause) and cite(
+        Tactic.OTHER, clause, CueId.GUARANTEED, CueId.RISK_FREE
+    ):
+        cite(Tactic.OTHER, clause, CueId.INVEST, CueId.FUND_OFFER)
+    disclosure = _HINGLISH_SECRET.search(clause)
+    if disclosure and cite(Tactic.DISCLOSURE, disclosure[0], _SECRETS[disclosure[1]]):
+        cite(
+            Tactic.DISCLOSURE,
+            disclosure[0],
+            CueId.BHEJO,
+            CueId.TELL_HI,
+            CueId.SHARE_HI,
+        )
+
+    hiring_fee = re.search(
+        r"\b(?:job|interview|joining letter|placement|internship|naukri)\b.{0,40}"
+        r"\b(?:ke liye|tabhi|pehle|pahle)\b.{0,35}\b(?:fee|fees|deposit)\b "
+        r"(?:jama karo|bhejo|pay karo)\b",
+        clause,
+    )
+    if (
+        hiring_fee
+        and not incidental_cost(clause)
+        and cite(
+            Tactic.PAYMENT, hiring_fee[0], CueId.FEE, CueId.FEES, CueId.DEPOSIT_NOUN
+        )
+        and cite(
+            Tactic.PAYMENT,
+            hiring_fee[0],
+            CueId.NAUKRI,
+            CueId.JOB_FEE,
+            CueId.JOB,
+            CueId.JOINING,
+            CueId.PLACEMENT,
+            CueId.INTERNSHIP,
+        )
+    ):
+        cite(Tactic.PAYMENT, clause, CueId.JAMA, CueId.BHEJO, CueId.FIRST_HI)
+        return True
+
+    if re.search(r"\b(?:bank|account|kyc)\b", clause):
+        cite(Tactic.PRESSURE, clause, CueId.LOCKED, CueId.RESTRICTED, CueId.BAND)
+    if not re.search(r"\blink\b|\[url\]", clause):
+        return False
+    cite(Tactic.OTHER, clause, CueId.LINK, CueId.SHOP, *_DESTINATION_CUES)
+    # Carry a preceding restriction only into a matching access request.
+    context = f"{previous} {clause}"
+    if not re.search(r"\b(?:bank|account|kyc|banking)\b", context):
+        return False
+    if re.search(
+        r"\b(?:learn|help article|tutorial|status page|tips|guide|instructions|password manager|library account|account settings)\b",
+        clause,
+    ):
+        return False
+    if not re.search(r"\b(?:kyc|bank|banking|account)\b", clause) and not re.search(
+        r"\b(?:restore|reactivate|verify|update) (?:your )?access\b", clause
+    ):
+        return False
+    if not re.search(
+        r"\b(?:restore|reactivate|update|verify) (?:the |your |my )?(?:bank |banking )?"
+        r"(?:account|kyc|access|identity|details|documents|profile)\b|"
+        r"\bkyc (?:update|verify) (?:karo|karein)\b|\b(?:sign|log) in\b",
+        clause,
+    ):
+        return False
+    if not cite(Tactic.OTHER, clause, *_ACCOUNT_ACTION):
+        return False
+    if not cite(Tactic.PRESSURE, context, *_ACCOUNT_LOSS):
+        return False
+    return cite(Tactic.OTHER, context, CueId.KYC, CueId.ACCOUNT_LINK, CueId.BANKING)
+
+
+def _direct(masked_text: str, original: str) -> Decision:
+    source = " ".join(original.lower().split())
     text = " ".join(masked_text.lower().replace("’", "'").split())
     # Treat destinations and markup as opaque. They cannot supply evidence.
     text = re.sub(r"https?://\S+|www\.\S+", "[url]", text)
@@ -503,11 +659,14 @@ def classify(masked_text: str) -> Decision:
     text = text.replace("[code]", "[redacted]")
     groups: dict[Tactic, list[CueId]] = {t: [] for t in Tactic}
     high_payment = False
+    contextual_high = False
 
     def cite(tactic: Tactic, clause: str, *choices: CueId) -> bool:
         for key in choices:
-            if evidence_pattern(key).search(clause) and evidence_pattern(key).search(
-                text
+            if (
+                evidence_pattern(key).search(source)
+                and evidence_pattern(key).search(clause)
+                and evidence_pattern(key).search(text)
             ):
                 if key not in groups[tactic]:
                     groups[tactic].append(key)
@@ -527,9 +686,13 @@ def classify(masked_text: str) -> Decision:
             and threat
         ):
             high_payment |= cite(Tactic.PAYMENT, clause, CueId.DEMAND)
+        contextual_high |= _contextual_risk(clause, previous, cite)
         _access_risk(clause, context, cite)
         condition = financial_condition(clause, previous, following)
-        if condition and all(evidence_pattern(key).search(text) for key in condition):
+        if condition and all(
+            evidence_pattern(key).search(text) and evidence_pattern(key).search(source)
+            for key in condition
+        ):
             for key in condition:
                 cite(Tactic.PAYMENT, text, key)
             high_payment = True
@@ -564,6 +727,7 @@ def classify(masked_text: str) -> Decision:
                 CueId.ASAP,
                 CueId.HURRY,
                 CueId.URGENTLY,
+                CueId.MINS,
                 CueId.MINUTES,
             )
         if _LINK.search(clause) or re.search(
@@ -571,8 +735,10 @@ def classify(masked_text: str) -> Decision:
         ):
             cite(Tactic.OTHER, clause, *_DESTINATION_CUES)
 
-    high = bool(groups[Tactic.DISCLOSURE]) or (
-        high_payment and bool(groups[Tactic.PAYMENT])
+    high = (
+        contextual_high
+        or bool(groups[Tactic.DISCLOSURE])
+        or (high_payment and bool(groups[Tactic.PAYMENT]))
     )
     # Reserve the longest spans first, just as AnalysisResult does. Then emit
     # the surviving evidence in tactic order, regardless of discovery order.
@@ -607,9 +773,39 @@ def classify(masked_text: str) -> Decision:
     return Decision(band, tactic, tuple(ids))
 
 
+def classify(masked_text: str) -> Decision:
+    active, frames = scope(masked_text)
+    direct = _direct(active, masked_text)
+    if direct.band == RiskBand.HIGH:
+        return direct
+    linked = relate(frames, masked_text)
+    if linked and (
+        linked.band == RiskBand.HIGH
+        or direct.band == RiskBand.UNKNOWN
+        or (
+            direct.tactic == Tactic.PRESSURE
+            and CueId.LINK not in direct.cue_ids
+            and CueId.CLICK not in direct.cue_ids
+        )
+        or linked.tactic == Tactic.DISCLOSURE
+    ):
+        return Decision(
+            linked.band,
+            linked.tactic,
+            tuple(hit.key for hit in linked.evidence),
+            tuple(hit.phrase for hit in linked.evidence),
+        )
+    return direct
+
+
 def analyze(request: AnalysisRequest) -> AnalysisResult:
-    def match(masked: str) -> tuple[RiskBand, tuple[CueId, ...]]:
+    def match(masked: str) -> tuple[RiskBand, tuple[CueId, ...], tuple[str, ...]]:
         decision = classify(masked)
-        return decision.band, decision.cue_ids
+        return (
+            decision.band,
+            decision.cue_ids,
+            decision.excerpts
+            or tuple(TEMPLATES[key].phrase for key in decision.cue_ids),
+        )
 
     return analyze_request(request, match, rules_version=RULES_VERSION)

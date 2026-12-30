@@ -1,55 +1,37 @@
 # ScamShield AI
 
-**v1.0.0 Educational Prototype - Source only**
+**v1.1.0 educational prototype · Source preparation · rules-v6**
 
-Use the extracted source for a local cybersecurity awareness exercise. Start in the folder containing this README and follow the [Windows setup](#run-locally-on-windows). The owner approved this educational scope. Production acceptance failed.
+Practise deciding whether to pay, reply or share information. ScamShield AI highlights the request in a fictional message, explains the warning signs and suggests an independent way to check it. The analytics dashboard uses two fixed batches of invented messages.
 
-**An educational cybersecurity prototype for checking suspicious messages and practicing independent verification.** Built as a solo project for the Build with Codex One-Month Challenge.
+**Use fictional examples only.** The checker can miss a scam or flag a legitimate warning. No band establishes safety or confirms the sender. Production acceptance remains blocked. Owner approval for publication is pending. [Evaluation and scope](docs/release-notes.md) · [Privacy](docs/privacy.md) · [Local setup](#run-locally-on-windows) · [API](docs/api.md)
 
-A message can look like a routine delivery notice, a job offer or a bank alert while asking you to send money or reveal a code. ScamShield AI highlights the words behind a warning, explains why they matter and suggests a way to check the request outside the conversation.
-
-> **Use fictional examples only.** The checker can miss scams and flag legitimate messages. It cannot confirm who sent a message or whether it is safe. **Production release is blocked.** The frozen detector flagged 12 of 20 scams in [synthetic acceptance testing](docs/05-independent-acceptance.md). The minimum is 18.
-
-[Run locally](#run-locally-on-windows) · [Explore the dashboard](#synthetic-analytics) · [Run tests](#run-the-tests) · [Architecture](docs/architecture.md) · [Release review](docs/06-documentation-release-readiness.md)
-
-![ScamShield AI checker with a fictional-message prompt, prototype disclosure, and India reporting options](docs/screenshots/checker.png)
+![ScamShield AI homepage with the message checker, fictional examples and educational disclosure](docs/screenshots/checker.png)
 
 ## Try the checker
 
-1. Open **Check a message** and choose **Bank alert**, **Parcel delivery** or **Job offer**.
-2. Select **Analyze message**. Read the risk band, highlighted cues and reasons together.
-3. Review **How to verify independently**. For example, a student can confirm an interview payment request through a placement office. A customer can check a delivery in the retailer’s app.
-4. Select **Clear** to discard the result. India reporting guidance is available before submission and during analysis errors. Reporting links open only when selected.
+1. Choose **Bank alert**, **Parcel delivery** or **Job offer**. Use the built-in text without adding personal information.
+2. Select **Analyze message**. The result appears inside the checker below the controls. Keyboard focus moves to the risk band.
+3. Compare **What stood out** with the request. Read **How to verify independently** and the uncertainty statement. In the bank example, a request to share a private code appears alongside a threat to freeze the account.
+4. Select **Analyze another message** to clear the result and return to the editor. Visit **Scam library**, **Safety centre** and **How it works** for more examples and explanations.
 
-The built-in **Bank alert** example asks for a one-time code and threatens an account freeze. The result shows which words triggered concern and suggests a separate way to contact the bank.
-
-![Bank alert result showing High concern, the two cited phrases, uncertainty and an independent action](docs/screenshots/result.png)
-
-### How to read a result
-
-| Band | What the checker found |
+| Band | How to read it |
 | --- | --- |
-| **High concern** | A recognized sensitive disclosure request or a qualifying payment demand with supporting evidence. A warning does not prove fraud. |
-| **Verify first** | A weaker signal, such as time pressure or a request for payment, that needs independent confirmation. |
-| **Insufficient context** | Too little usable evidence for a warning. Scams can receive this result. |
+| **High concern** | A reviewed rule found a serious warning sign in context. Inspect the evidence and pause the requested action. |
+| **Verify first** | A weaker cue needs an independent check. |
+| **Insufficient context** | The checker lacks enough evidence. A harmful message can still receive this result. |
 
-The [rules-v4 engine](scamshield/core/detection.py) uses deterministic patterns and nearby context. It checks for warnings, negation and educational text, and returns reviewed excerpts and explanations. There is no trained classifier, external inference service or confidence score.
+| Inline result · fictional bank alert | Mobile checker |
+| --- | --- |
+| <img src="docs/screenshots/result.png" width="440" alt="Inline High concern result with code request, uncertainty, evidence and independent action"> | <img src="docs/screenshots/mobile.png" width="345" alt="Mobile navigation, educational notice, checker and sample buttons"> |
+
+**India reporting** is available before and after a check. For financial fraud, call **1930** immediately, then use the [National Cyber Crime Reporting Portal](https://www.cybercrime.gov.in/). For suspected fraudulent communications, see [Chakshu on Sanchar Saathi](https://www.sancharsaathi.gov.in/). Reports are user initiated. [Department of Telecommunications guidance](https://www.sancharsaathi.gov.in/SancharSaathiDocuments/ImportantDocuments/DoT%20combats%20Cyber-frauds%3A%20Central%20system%20to%20stop%20spoofed%20calls%20to%20be%20commissioned%20shortly.pdf#page=2)
 
 ## Run locally on Windows
 
-Use PowerShell, Git, Python 3.12 with the Windows Python launcher, and Node.js 24 with npm. The [clean installation check](docs/06-documentation-release-readiness.md#clean-installation) used Python 3.12.10, Node 24.19.0 and npm 11.17.0. Package and browser installation may require internet access. No API keys, separate database server or external fonts are required.
+Use Windows PowerShell, Python 3.12 with the Windows launcher and Node.js 24 with npm. Use a **fresh extraction of the matching v1.1.0 source** or a checkout of the reviewed candidate. The v1.0.0 archive contains an earlier checker. Open the folder containing this README. Internet access is needed to obtain dependencies. No paid services, API keys, model files or database server are required.
 
-### 1. Get the source
-
-If you already have the project, open PowerShell in the repository root and skip this step. Otherwise, use a repository URL or local Git path containing this version.
-
-```powershell
-$source = Read-Host "Repository URL or local Git path"
-git clone $source scamshield-ai
-Set-Location -LiteralPath .\scamshield-ai
-```
-
-### 2. Install dependencies once
+### Install dependencies
 
 ```powershell
 py -3.12 -m venv .venv
@@ -58,106 +40,76 @@ py -3.12 -m venv .venv
 npm.cmd --prefix web ci --no-audit --no-fund
 ```
 
-### 3. Build the dashboard and start the application
+### Build the matching snapshot and UI
 
-Run the following from the project root. Check each command succeeds before continuing.
+Run each command from the repository root and stop on errors. Use the default detector and both synthetic batches.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scamshield.pipeline.build
 npm.cmd --prefix web run build
+```
+
+Expect `rules-v6`, 15 accepted messages, 13 distinct templates and 2 repeats. The pipeline creates `build/silver.production.v6.sqlite3` and `build/analytics.json`. The web build type-checks the UI and writes `web/dist`. An old snapshot or a fixture build can leave analytics unavailable. Preserve previous builds separately and follow [recovery instructions](docs/architecture.md#recovery-and-compatibility) if history is incompatible.
+
+### Start the application
+
+```powershell
 .\.venv\Scripts\python.exe -m uvicorn scamshield.api.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Open the [message checker](http://127.0.0.1:8000/) and [analytics dashboard](http://127.0.0.1:8000/analytics). FastAPI serves both pages and the API. Press **Ctrl+C** to stop the server.
+Open the [checker](http://127.0.0.1:8000/) and [analytics](http://127.0.0.1:8000/analytics). Keep the terminal open. FastAPI registers the pages at startup, so restart after a missing frontend build. Stop with **Ctrl+C**. A local educational demonstration can run offline after setup. External reporting and project links require a connection.
 
-If the pages are missing, build the frontend before starting FastAPI and restart it. If analytics is unavailable, check that the pipeline successfully published `build/analytics.json`. For incompatible SQLite history, follow the [rebuild procedure](docs/architecture.md#recovery-and-compatibility).
+### Check the installation
+
+Choose **Bank alert** and verify that the inline result includes `rules-v6`, a highlighted cue and an independent action. Open [the aggregate endpoint](http://127.0.0.1:8000/analytics.json) to confirm `rules_version` matches. A missing page usually means the frontend build was unavailable at startup. A 503 on the aggregate endpoint calls for a snapshot check. The checker can still operate if the snapshot is missing.
 
 ## Synthetic analytics
 
-**Synthetic data — demo only.** The dashboard shows the composition of two fictional batches. Live checks never contribute to the counts. The charts report new and repeated templates by risk band and tactic, with exact values in sortable tables.
+**Synthetic data — demo only.** The dashboard describes the supplied batches. The numbers measure sample composition. Live checks never enter the charts.
 
-![Synthetic dashboard with batch and risk filters, 15 accepted messages, two charts and pipeline reconciliation](docs/screenshots/analytics.png)
+![Dashboard with batch and band selectors, sortable breakdowns, interactive risk chart and batch comparison](docs/screenshots/analytics.png)
 
-Try **demo-02** with **Insufficient context** to see an empty selection. Choose **Reset filters** to return to all 15 records. The pipeline summary always covers both batches.
+Select a risk segment or batch bar, inspect the counts and export the selection with **Export filtered CSV**. Try `demo-02` with **Insufficient context** for the empty state. **Reset filters** restores all 15 messages. The pipeline totals always cover both batches.
 
-| First ingestion | Rows read | Rejected | Replayed IDs | Accepted | New templates | Repeat occurrences |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| demo-01 | 8 | 0 | 0 | 8 | 8 | 0 |
-| demo-02 | 10 | 1 | 2 | 7 | 5 | 2 |
-| **Total** | **18** | **1** | **2** | **15** | **13** | **2** |
+![Expanded Bronze, Silver and Gold details with record and template reconciliation](docs/screenshots/pipeline.png)
 
-A new source ID counts as a record even when its masked template already exists. Reprocessing the same completed records adds nothing. Run the pipeline command again to verify **zero additional records and templates**. See the [fixture reconciliation](data/synthetic/README.md).
+Of 18 input rows, one is invalid and two IDs replay earlier records. The 15 accepted records contain 13 first occurrences and two repeated templates with new IDs. Rebuilding against the same database adds zero records and templates. [Batch inventory](data/synthetic/README.md)
 
 ## System architecture
 
-React and TypeScript render both pages. Vite builds the frontend. Python, FastAPI and Pydantic handle requests. The offline job uses Python, SQL and SQLite. The paths share versioned masking and detection code, with no data flow from the checker into analytics.
+React and TypeScript render both pages. Vite builds the assets. FastAPI and Pydantic validate the request. Python applies shared masking and deterministic contextual rules. The offline job uses Python, SQL and SQLite. Only aggregate JSON reaches the dashboard.
 
-```mermaid
-flowchart LR
-    subgraph Live["Message check · transient"]
-        A["React form"] --> B["FastAPI POST /api/analyze"]
-        B --> C["Validate, mask and classify in memory"]
-        C --> D["Cues, uncertainty and verification step"]
-    end
-    subgraph Demo["Offline analytics · synthetic only"]
-        E["Two JSONL batches"] --> F["Bronze · validate and mask"]
-        F --> G["Silver · SQLite records and template fingerprints"]
-        G --> H["Gold · reconciled JSON"]
-        H --> I["GET /analytics.json"]
-        I --> J["React dashboard"]
-    end
-```
+![In-app architecture showing the transient React and FastAPI check above the independent offline analytics pipeline](docs/screenshots/architecture.png)
 
-### Privacy boundaries
-
-- The browser sends the text to the local backend. Remove identifiers and secrets before using the form. The application limits a message to 2,000 Unicode code points after trimming and a request body to 32 KiB.
-- The checker processes text in memory, disables response caching and uses fixed validation errors. It displays reviewed evidence as plain text and does not fetch submitted links.
-- The batch job stores template fingerprints and classification metadata in SQLite. Only aggregate data reaches the dashboard. Masking can miss unusual identifiers, and fingerprints reveal equality. Keep generated databases private.
-
-See [architecture and recovery](docs/architecture.md) for data contracts, failure handling, version compatibility and the deferred ML proposal.
+[Architecture and diagrams](docs/architecture.md) · [HTTP contracts](docs/api.md) · [Privacy boundaries](docs/privacy.md)
 
 ## Run the tests
 
-After installation and both builds, run these commands from the repository root. Install the Playwright Chromium headless shell once. The browser suite starts its own server on loopback port 8134, which must be free.
+After setup and both builds, install headless Chromium once. Keep ports 8134 and 8135 free for the desktop and mobile servers. Run from the root.
 
 ```powershell
 npm.cmd --prefix web run e2e:install
-.\.venv\Scripts\python.exe -m pytest tests -q --tb=short
 .\.venv\Scripts\python.exe -m ruff check scamshield tests evaluation
 .\.venv\Scripts\python.exe -m ruff format --check scamshield tests evaluation
+.\.venv\Scripts\python.exe -m pytest tests -q --tb=no
 npm.cmd --prefix web run test -- --reporter=dot
 npm.cmd --prefix web run typecheck
+npm.cmd --prefix web run build
 npm.cmd --prefix web run e2e
-git diff --check
-git diff --cached --check
 ```
 
-The [INT-019 verification](docs/06-documentation-release-readiness.md) recorded 299 Python, 71 frontend and 32 Chromium tests passing. Engineering tests check implementation behavior. Detection quality has a separate acceptance gate.
+The [engineering workflow](.github/workflows/ci.yml) runs full checks on main pushes, pull requests to main and manual dispatch. The Monday schedule at 04:17 UTC runs the Python and pipeline stages. Engineering checks and detection acceptance have separate criteria. [Lifecycle and review status](docs/release-notes.md#eight-stage-lifecycle)
 
-## Continuous integration
+## Limitations and evidence
 
-Pushes to `main`, pull requests targeting `main` and manual dispatch run one Windows job. It checks Python dependencies, lint, formatting and privacy regressions, processes both synthetic batches and verifies replay, then runs Vitest, TypeScript, the production build and both Chromium viewport suites. Playwright starts FastAPI against the newly built UI and Gold snapshot.
+Rules-v6 uses a fixed vocabulary, sentence boundaries, actor cues and nearby actions. It can misread negation, uncommon phrasing, indirect requests and mixed-language text. Start with short English examples. Coverage of Hindi and Romanised Hindi is limited. The checker cannot establish identity, inspect an account or assign a probability of fraud.
 
-Mondays at 04:17 UTC the same workflow runs the Python and pipeline stages only. A skipped frontend stage is expected on that schedule. For a failed run, open the first failed step and reproduce it using the [local test commands](#run-the-tests). A green full run covers engineering verification. Production detection acceptance remains blocked.
+On the reserved synthetic comparison, rules-v6 marked **9 of 32** scam examples High concern. It missed 23 at that threshold. The set was AI-authored and independent blinding was unverified. The historical rules-v4 test missed its required minimum. See the [comparison, research boundaries and release gates](docs/release-notes.md). No semantic model, LLM or remote inference participates in this build.
 
-The run summary and three-day diagnostic artifact contain stage outcomes. GitHub-hosted execution is pending. [Workflow](.github/workflows/ci.yml) · [Local results, schedule and replay instructions](docs/08-automation.md)
+## Project documentation
 
-## Repository guide
-
-| Location | Contents |
-| --- | --- |
-| [web/src](web/src) · [web/e2e](web/e2e) | React pages, API clients, styles, unit tests and Playwright journeys |
-| [scamshield/api](scamshield/api) · [scamshield/core](scamshield/core) | HTTP boundary, masking, contextual rules, evidence and guidance |
-| [scamshield/pipeline](scamshield/pipeline) · [data/synthetic](data/synthetic) | Incremental job and approved demo batches |
-| [tests](tests) · [evaluation](evaluation) | Python engineering tests and reviewer tooling. Private evaluation cases stay outside Git. |
-| [docs](docs) | Requirements, decisions, evaluation reports and lifecycle evidence |
-
-## Limitations and future work
-
-The English-focused rules can miss indirect requests, novel phrasing and mixed-language messages. Seven of the eight missed scams received Insufficient context. On the small synthetic acceptance set, precision was 92.31% and recall was 60%. These results cannot estimate field accuracy. See the [full evaluation](docs/05-independent-acceptance.md) and [release decision](docs/05-final-strategy.md).
-
-Future work would need independent review of new scenario families, broader language and accessibility testing, and verified release packaging and hosting controls. [Hybrid ML is deferred](docs/05-ml-feasibility.md). The current educational build uses rules alone.
+[Eight-stage challenge record](docs/release-notes.md#eight-stage-lifecycle) · [Capture provenance](docs/screenshots/README.md) · [Publication checklist](docs/release-notes.md#publication-review)
 
 ## License
 
-Project code is available under the [MIT License](LICENSE). Third-party dependencies retain their own licensing terms.
+[MIT License](LICENSE) © 2026 Faiz Kounain. Retain the copyright and permission notice. Third-party components retain their own terms. The educational scope describes this project's distribution and readiness decision.

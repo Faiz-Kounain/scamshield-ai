@@ -29,6 +29,8 @@ _HIRING = (
     CueId.SHORTLIST,
 )
 _INCOME = (
+    CueId.INVESTMENT,
+    CueId.BONUS,
     CueId.COMMISSION,
     CueId.WITHDRAW,
     CueId.EARNINGS,
@@ -44,7 +46,6 @@ _INCOME = (
     CueId.CASHBACK,
     CueId.REIMBURSE,
     CueId.REFUND,
-    CueId.INVESTMENT,
 )
 _COST = (
     CueId.PROCESSING,

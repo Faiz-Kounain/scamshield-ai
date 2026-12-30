@@ -1,5 +1,7 @@
 # INT-021A | Privacy remediation plan
 
+> **v1.1.0 reader guide.** See [current privacy practices](privacy.md) for the checker and dashboard. This historical plan records an earlier hold. The [publication decision for the previous version](07-publication-review.md) and [current release review](release-notes.md) each have their own scope.
+
 **Owner decision — publication on hold.** The owner requested a separate remediation plan and kept the existing MIT license and publication rights review pending. This is a proposal. The original branch and historical evidence remain local.
 
 ## Exposure and trade-off

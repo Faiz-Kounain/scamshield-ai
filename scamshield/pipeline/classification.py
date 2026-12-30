@@ -82,4 +82,5 @@ class ProductionClassifier:
     version = RULES_VERSION
 
     def classify(self, masked_text: str) -> Classification:
-        return Classification(*classify(masked_text))
+        decision = classify(masked_text)
+        return Classification(decision.band, decision.tactic, decision.cue_ids)
