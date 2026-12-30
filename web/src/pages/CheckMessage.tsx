@@ -75,7 +75,7 @@ export function CheckMessage() {
   }
 
   function restart() {
-    edit("");
+    flushSync(() => edit(""));
     input.current?.focus({ preventScroll: true });
     input.current?.scrollIntoView?.({ block: "center" });
   }
@@ -108,32 +108,34 @@ export function CheckMessage() {
             <Icon name="clear" />Clear
           </button>
         </div>
-        <div className="samples">
-          <h3>Try an example</h3>
-          <div>
-            {examples.map(example => (
-              <button key={example.label} type="button" onClick={() => {
-                edit(example.text);
-                input.current?.focus();
-              }}>
-                <Icon name={example.icon} />{example.label}
-              </button>
-            ))}
-          </div>
-        </div>
         <span className="sr-only" role="status">{pending ? "Analyzing message…" : ""}</span>
       </form>
+    {state.status === "complete" && <Result data={state.data} onRestart={restart} />}
+      <div className="samples">
+        <h3>Try an example</h3>
+        <div>
+          {examples.map(example => (
+            <button key={example.label} type="button" onClick={() => {
+              edit(example.text);
+              input.current?.focus();
+            }}>
+              <Icon name={example.icon} />{example.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </section>
   );
 
-  return <>
+  return (
     <div className="hero">
       <div className="wrap workspace">
-        <Hero />
-        <Helpline />
+        <div className="checker-intro">
+          <Hero />
+          <Helpline />
+        </div>
         {checker}
       </div>
     </div>
-    {state.status === "complete" && <Result data={state.data} onRestart={restart} />}
-  </>;
+  );
 }

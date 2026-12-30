@@ -35,17 +35,21 @@ test("sticky header follows section links, scrolling and cross-page anchors", as
   await expect(page.locator("footer")).toContainText("rules-v6 candidate");
 });
 
-test("results preserve hero geometry and restart clears sensitive state", async ({ page }) => {
+test("results stay under the controls, clear the header and restart clears sensitive state", async ({ page }) => {
   await page.goto("/");
   await page.locator(".samples button").first().click();
-  const hero = page.locator(".hero");
-  const height = await hero.evaluate(node => node.clientHeight);
+  const editorWidth = await page.locator("textarea").evaluate(node => node.clientWidth);
   await page.locator(".primary").press("Enter");
   await expect(page.locator("#band")).toBeFocused();
   await clearsHeader(page, ".result-heading");
   await clearsHeader(page, "#band");
-  expect(await hero.evaluate(node => node.clientHeight)).toEqual(height);
-  await expect(page.locator(".hero + .result")).toBeVisible();
+  await expect(page.locator(".hero .checker > form + .result")).toBeVisible();
+  await expect(page.locator(".step h3")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".actions")).toBeInViewport();
+  expect(await page.locator("textarea").evaluate(node => node.clientWidth)).toEqual(editorWidth);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => innerWidth),
+  );
   await page.getByRole("button", { name: "Analyze another message" }).press("Enter");
   await expect(page.locator("textarea")).toHaveValue("");
   await expect(page.locator("textarea")).toBeFocused();

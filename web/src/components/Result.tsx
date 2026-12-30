@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { Analysis } from "../analysis";
 import { Icon } from "./Icon";
 
@@ -10,24 +10,38 @@ const tones = {
 
 export function Result({ data, onRestart }: { data: Analysis; onRestart: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.closest("section")?.scrollIntoView?.({ block: "start" });
+  useLayoutEffect(() => {
+    const title = heading.current;
+    const panel = title?.closest("section");
+    if (!title || !panel) return;
+    title.focus({ preventScroll: true });
+    // Keep the editor in view on tall screens. On shorter screens, reveal
+    // the decision and next step together, leaving the controls in reach.
+    const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+    const bottom = panel.querySelector(".step")?.getBoundingClientRect().bottom ?? 0;
+    if (panel.getBoundingClientRect().top < header || bottom > window.innerHeight) {
+      panel.scrollIntoView?.({ block: "start", behavior: "instant" });
+    }
   }, []);
 
   return (
-    <section className={`wrap result ${tones[data.band]}`} aria-labelledby="band">
+    <section className={`result ${tones[data.band]}`} aria-labelledby="band">
       <div className="result-heading">
         <p className="eyebrow">Analysis result</p>
         <small>Educational prototype · {data.rulesVersion}</small>
       </div>
       <div className="result-summary">
-        <h2 ref={heading} id="band" tabIndex={-1} aria-describedby={data.summary ? "analysis-summary uncertainty" : "uncertainty"}>
+        <h3 ref={heading} id="band" tabIndex={-1} aria-describedby={data.summary ? "analysis-summary uncertainty" : "uncertainty"}>
           <Icon name={data.band === "High concern" ? "alert" : "info"} />{data.band}
-        </h2>
+        </h3>
         {data.summary && <p id="analysis-summary">{data.summary}</p>}
       </div>
       <div className="findings">
+        <div className="step">
+          <h3><Icon name="shield" />How to verify independently</h3>
+          <p>{data.verificationStep}</p>
+          <a className="jump" href="#reporting">India reporting options <Icon name="right" /></a>
+        </div>
         <div>
           <h3>What remains uncertain</h3>
           <p id="uncertainty">
@@ -45,11 +59,6 @@ export function Result({ data, onRestart }: { data: Analysis; onRestart: () => v
               </ul>
             </>
           ) : !data.summary && <p>There’s too little information to judge the request.</p>}
-        </div>
-        <div className="step">
-          <h3><Icon name="shield" />How to verify independently</h3>
-          <p>{data.verificationStep}</p>
-          <a className="jump" href="#reporting">India reporting options <Icon name="right" /></a>
         </div>
       </div>
       <button type="button" className="restart" onClick={onRestart}>
