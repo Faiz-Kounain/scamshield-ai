@@ -1,83 +1,82 @@
-# ScamShield AI architecture
+# ScamShield AI architecture · v1.1.0
 
-[Local setup](../README.md#run-locally-on-windows) · [Requirements](01-understand.md) · [Plan](02-plan.md) · [Verification](06-documentation-release-readiness.md)
+[Windows setup](../README.md#run-locally-on-windows) · [API contract](api.md) · [Privacy](privacy.md) · [Release scope](release-notes.md)
 
-The prototype answers two separate questions. The checker explains a single message in memory. The dashboard describes a fixed synthetic inventory. They share Python code for masking and risk decisions. The only process that writes analytics is the offline batch job.
+The checker answers a single question about a fictional message. The dashboard describes a fixed synthetic inventory. Both paths import the same masking and rules code. Only the offline job writes dashboard data.
+
+![Application diagram with the live request above the separate offline pipeline](screenshots/architecture.png)
 
 ## Browser and HTTP boundary
 
-Vite compiles the React and TypeScript application into `web/dist`. [FastAPI](../scamshield/api/main.py) mounts the compiled assets and page routes at startup when the build is present. Use one origin. The page policy restricts connections to that origin and disables framing. Reporting destinations are reviewed links opened by the user.
-
-| Entry point | Consumer and contract | Failure behavior |
-| --- | --- | --- |
-| `/` and `POST /api/analyze` | [Checker](../web/src/pages/CheckMessage.tsx) sends a JSON object containing only a string called `text`. [Response validation](../web/src/analysis.ts) precedes display. | Fixed errors for malformed JSON (400), oversized body (413), wrong media type (415), invalid input (422), throttling (429) and analysis failure (500). |
-| `/analytics` and `GET /analytics.json` | [Dashboard](../web/src/pages/Analytics.tsx) selects among [validated aggregate rows](../web/src/analytics.ts). No submitted text or source ID is a filter. | Missing, invalid, fixture-only or incomplete snapshots return 503. An empty filter selection is a valid result. |
+Vite compiles React and TypeScript into `web/dist`. [FastAPI](../scamshield/api/main.py) registers the two pages and static assets at startup when the build exists. Use the same origin for both pages. The page policy restricts connections to that origin and blocks framing. Reporting links require a user action.
 
 ```mermaid
 sequenceDiagram
-    participant UI as Checker
+    participant UI as React checker
     participant API as FastAPI
-    participant Core as Python core
-    UI->>API: Submit fictional text in JSON body
-    API->>API: Limit request and validate input
-    alt Invalid or throttled
-        API-->>UI: Fixed error without message text
-    else Valid
-        API->>Core: Validated text in memory
-        Core->>Core: Mask, classify and check evidence
-        Core-->>API: Band, reviewed cues and independent action
-        API-->>UI: Result and India reporting guidance
-        UI->>UI: Clear stale result when input changes
+    participant Core as Shared Python core
+    UI->>API: POST /api/analyze with text only
+    API->>API: Apply peer limit, body cap and input validation
+    alt Rejected request
+        API-->>UI: Fixed error without input
+    else Valid message
+        API->>Core: Pass text in memory
+        Core->>Core: Mask, interpret context and validate cues
+        Core-->>API: Band, summary, evidence, uncertainty and action
+        API-->>UI: JSON with reviewed reporting options
+        UI->>UI: Focus the inline result and clear stale output on edit
     end
 ```
 
-[Input handling](../scamshield/api/input.py) limits the stream to 32 KiB. The request must contain 1–2,000 Unicode code points after trimming. Duplicate keys, invisible-only input and unexpected fields are rejected. The default in-process limiter counts up to 30 attempts per peer in a rolling minute. It keeps peer addresses and timestamps in memory. A restart or another worker has separate state.
+## How rules-v6 reaches a decision
 
-The browser and server both see the submitted text. The application keeps it out of URLs, persistent browser storage, analytics and application logs. Responses use `Cache-Control: no-store`. The UI renders plain text and never visits submitted links. Use the documented loopback command with access logging disabled. Browser extensions, system diagnostics and any future proxy require their own review. Use fictional examples even on a local machine.
+1. [Masking](../scamshield/core/masking.py) normalises Unicode and replaces recognised identifiers before matching. The [request contract](../scamshield/core/contracts.py) restricts the submission to one text field.
+2. [Signals](../scamshield/core/signals.py) separate clauses, quoted text, warnings and completed actions. [Reviewed cues](../scamshield/core/cues.py) cover specific English, Hindi and Romanised variants. Coverage depends on the wording and the distance between related actions.
+3. [Detection](../scamshield/core/detection.py) prioritises direct High concern matches. [Context](../scamshield/core/context.py) can connect a request to a recipient, benefit or condition across nearby clauses. A job title alone cannot establish that payment is required for hiring.
+4. The contextual High path requires at least two reviewed excerpts. The direct path can use one. [Explanations](../scamshield/core/explanation.py) use reviewed wording. The contract checks source support, guidance and uncertainty before returning the response. The UI renders the selected band and evidence without rescoring.
 
-## How rules-v4 reaches a decision
-
-1. [mask-v2](../scamshield/core/masking.py) applies Unicode NFKC normalization, joins common identifier separator variants and masks recognized URL parameters, email addresses, accounts, codes and phone numbers. Unfamiliar formats can evade these patterns.
-2. [Detection](../scamshield/core/detection.py) lowercases and collapses whitespace. It hides markup and destinations from evidence matching and filters recognized warnings, negation and instructional language. Some conditions inspect up to 100 characters on either side from adjacent segments.
-3. A sensitive disclosure cue or a qualifying [payment condition](../scamshield/core/conditions.py) with usable evidence can produce **High concern**. Weaker cues produce **Verify first**. Without usable evidence the result is **Insufficient context**. Neither lower band establishes safety.
-4. [Reviewed phrases](../scamshield/core/cues.py) connect reasons to matching text. The engine resolves overlapping cues and restricts short excerpts to avoid echoing an entire submission. The [result contract](../scamshield/core/contracts.py) constrains the explanation and independent action. The UI never computes a score.
-
-Indirect requests, distant context and unfamiliar multilingual phrasing can defeat these rules. [Fresh acceptance](05-independent-acceptance.md) found eight missed scams and one false alarm. The engine cannot establish sender identity.
+The sender's identity and intentions remain uncertain. Quoted requests, negation, distant context and mixed-language phrasing can all change the meaning. [Evaluation limits](release-notes.md#evaluation-record)
 
 ## Offline data flow
 
-| Layer | Operation | Durable output |
-| --- | --- | --- |
-| [Bronze](../scamshield/pipeline/bronze.py) | Read the [approved synthetic files](../data/synthetic) in manifest order. Validate structure and mask in memory. | Original synthetic inputs stay in the repository. Rejections use batch, line and reason codes. |
-| [Silver](../scamshield/pipeline/silver.py) | Classify, reconcile source IDs and register first occurrences transactionally. | `build/silver.production.v4.sqlite3` stores metadata, fingerprints, reviewed cue IDs, tactic, band and batch history. It stores neither raw nor masked message bodies. |
-| [Gold](../scamshield/pipeline/gold.py) | Reconcile both chart dimensions and counts, validate history and publish by atomic replacement. | `build/analytics.json` contains aggregates and version information. The web server exposes the validated snapshot only. |
+```mermaid
+flowchart LR
+    A["Synthetic JSONL and manifest"] --> B["Bronze · validate and mask"]
+    B --> C["Silver · apply rules-v6"]
+    C --> D[("SQLite · IDs, fingerprints and classifications")]
+    D --> E["Gold · reconcile all 12 selections"]
+    E --> F["Atomically replace analytics.json"]
+    F --> G["FastAPI validates snapshot"]
+    G --> H["React dashboard"]
+    H --> I["Filtered aggregate CSV"]
+```
 
-[ADR 001](adr/001-fingerprint-only-silver.md) supersedes the plan’s masked-text storage proposal. Its early fixture-only implementation has since gained the [rules adapter](../scamshield/pipeline/classification.py). The snapshot field `production_ready` distinguishes the real rules adapter from test assignments. **It does not authorize release.**
+| Stage | Responsibility | What persists |
+| --- | --- | --- |
+| [Bronze](../scamshield/pipeline/bronze.py) | Process [synthetic fixtures](../data/synthetic/README.md) in manifest order. Check structure and mask valid messages. | Original fictional fixtures stay in source. Rejections use location and reason codes. |
+| [Silver](../scamshield/pipeline/silver.py) | Apply the [shared adapter](../scamshield/pipeline/classification.py), resolve source IDs and register first occurrences in a transaction. | `build/silver.production.v6.sqlite3` holds metadata, fingerprints, cue IDs, tactics, bands and history. It excludes message bodies. |
+| [Gold](../scamshield/pipeline/gold.py) | Validate history and chart sums. Publish a complete replacement. | `build/analytics.json` contains counts and version metadata. The API serves this file through a validated response. |
+
+[ADR 001](adr/001-fingerprint-only-silver.md) supersedes the early proposal to store masked bodies. A matching rules version and production adapter set `production_ready`. This flag identifies an analytics build. The [release gates](01-understand.md#proposed-acceptance-targets) still apply.
 
 ### Record identity and counting
 
-`normalize-v1` case-folds masked text and collapses whitespace. SHA-256 of its UTF-8 representation identifies a template. This operation is separate from detecting evidence. Matching fingerprints expose equality, allow guesses and can merge different original messages after masking.
+Case folding and whitespace normalization of masked text precede SHA-256 fingerprinting. The binding of a source ID to event time and fingerprint makes a repeat submission a replay. Changing either value for the same ID creates a conflict. A new ID can add another occurrence of a previously seen template. First occurrence follows manifest order across batches.
 
-- Same source ID, same UTC event time and same fingerprint count as a replay. Changed time or fingerprint for that ID is a conflict.
-- A new ID with an existing fingerprint adds one record and one repeat occurrence. A new fingerprint adds one record and one new template.
-- First occurrence stays tied to the original record across all filters. A template first seen in an earlier batch may appear only as a repeat in a later view. Distinct templates in a selection and newly introduced templates answer different questions.
-
-Gold covers three batch choices and four risk choices, including the respective all options. For each of the 12 selections, new plus repeat occurrences equals accepted records. The risk and tactic charts each sum to that same total. The intake summary remains global. See [verified counts](../README.md#synthetic-analytics).
+A template seen only as a repeat in a filtered view still counts as distinct there. Each of three batch choices and four band choices has an aggregate selection. New plus repeat equals accepted in each selection. Both chart totals reconcile independently. Intake totals remain global. [Synthetic analytics](../README.md#synthetic-analytics)
 
 ## Recovery and compatibility
 
-Run a single writer over stable, approved input files. [History validation](../scamshield/pipeline/history.py) checks committed manifest order, whole-file hashes (including line endings), masking, normalization and classifier versions. A batch commits as a unit. If interrupted, rerun the same command. Completed records replay, an unfinished transaction rolls back and publication can be retried independently.
+Use one writer. [History checks](../scamshield/pipeline/history.py) enforce file hashes, order and versions. Preserve input line endings. A failed batch rolls back. Rerunning the original build skips completed IDs and retries publication. A v4 or v5 analysis contract may still parse in the checker. The current dashboard requires rules-v6 and schema 2.
 
-If history is incompatible, first verify the approved source files. Preserve the old database and snapshot. Rebuild in manifest order in a clean checkout, or inspect a separate rebuild using **unused** paths from the repository root.
+For conflicting history preserve the previous database and snapshot. From a fresh source directory, run the [normal setup](../README.md#run-locally-on-windows). To inspect a separate rebuild, use **unused** paths in the same checkout.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scamshield.pipeline.build --database build/review.sqlite3 --output build/review.json
 ```
 
-Check the [inventory](../data/synthetic/README.md), versions and zero additions on replay before relying on the rebuilt outputs. The API always reads `build/analytics.json`. The separate review file cannot change the running dashboard. Use the [normal setup](../README.md#run-locally-on-windows) in a fresh checkout for a clean demo. Keep SQLite private. The database cannot reconstruct text for reclassification.
+Check the totals, then repeat with those paths and confirm zero additions. The API continues to read the default snapshot. SQLite fingerprints cannot reconstruct inputs for a detector upgrade.
 
 ## Deferred hybrid design
 
-[INT-018B](05-ml-feasibility.md) concluded **no-go for this challenge**. A future authorized experiment could train TF-IDF and logistic regression offline in an isolated optional extension. It would require permitted, masked, independently reviewed examples, campaign and family separation before fitting, training-only preprocessing and a sealed comparison. Exclude live submissions, demo batches and existing evaluation families.
-
-Rules would run first. Only a reviewed weak cue plus a positive local signal could move Insufficient context to Verify first. Missing, slow or invalid artifacts must give the exact rules-only result. The model could neither downgrade rules nor produce High concern. Insufficient context currently retains no usable cue, and the approved hybrid cannot close the High concern acceptance gap. There is no trained artifact or inference dependency in this build.
+[Historical ML feasibility](05-ml-feasibility.md) and [subsequent research](release-notes.md#research-boundary) document offline investigations. The educational application requires no model files, inference server or runtime downloads.
