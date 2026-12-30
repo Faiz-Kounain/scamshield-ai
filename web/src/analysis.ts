@@ -46,7 +46,7 @@ const phraseIds = new Set([
 
 function validCue(value: unknown, version: unknown): value is Cue {
   return record(value) && typeof value.id === "string"
-    && (/^[a-z_]{1,48}$/.test(value.id) || ((version === "rules-v4" || version === "rules-v5") && phraseIds.has(value.id)))
+    && (/^[a-z_]{1,48}$/.test(value.id) || ((version === "rules-v4" || version === "rules-v5" || version === "rules-v6") && phraseIds.has(value.id)))
     && short(value.excerpt, 120) && short(value.reason);
 }
 
@@ -56,7 +56,7 @@ export function validAnalysis(data: unknown): data is Analysis {
     && new Set(data.cues.map(c => c.id)).size === data.cues.length
     && (data.band !== "High concern" || data.cues.length > 0)
     && short(data.verificationStep) && short(data.uncertainty)
-    && (data.rulesVersion === "rules-v5" ? short(data.summary)
+    && ((data.rulesVersion === "rules-v5" || data.rulesVersion === "rules-v6") ? short(data.summary)
       : (data.rulesVersion === "rules-v4" || data.rulesVersion === "contract-v1") && data.summary === undefined);
 }
 

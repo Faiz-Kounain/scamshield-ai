@@ -160,7 +160,7 @@ def test_summary_is_reviewed_and_private():
 
     text = "Today only. Click this link https://shop.invalid/?id=hidden-seed for a discount."
     status, data, _ = post(main.create_app(), payload(text))
-    assert status == 200 and data["rulesVersion"] == "rules-v5"
+    assert status == 200 and data["rulesVersion"] == "rules-v6"
     assert "destination" in data["summary"]
     assert "hidden-seed" not in str(data) and "shop.invalid" not in str(data)
     data.pop("reporting")

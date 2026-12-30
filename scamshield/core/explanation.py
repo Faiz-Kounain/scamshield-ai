@@ -1,5 +1,6 @@
 """Compose analysis from selected, reviewed evidence only."""
 
+from .cues import CONTEXT
 from .cues import CueId as C
 
 PROMOTIONS = {
@@ -210,6 +211,8 @@ def _strong(cues: set[C]) -> str:
 
 
 def summary(ids: tuple[C, ...], high: bool) -> str:
+    if ids and ids[0] in CONTEXT:
+        return CONTEXT[ids[0]].explanation
     cues = set(ids)
     if not cues:
         return "There is too little evidence to identify a risky request. Check what action is expected, who requested it and whether you initiated the exchange."

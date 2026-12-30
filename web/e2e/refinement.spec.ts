@@ -32,7 +32,7 @@ test("sticky header follows section links, scrolling and cross-page anchors", as
   await clearsHeader(page, "#reporting");
   await expect(page.locator("header [aria-current]")).toHaveText("India reporting");
   await expect(page.locator("footer a[rel=noreferrer]")).toHaveCount(4);
-  await expect(page.locator("footer")).toContainText("rules-v5 candidate");
+  await expect(page.locator("footer")).toContainText("rules-v6 candidate");
 });
 
 test("results preserve hero geometry and restart clears sensitive state", async ({ page }) => {

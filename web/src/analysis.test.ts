@@ -38,8 +38,8 @@ test.each([
   expect(validAnalysis({ ...response, rulesVersion: "contract-v1" })).toBe(false);
 });
 
-test("rules-v5 requires a bounded analysis summary and reviewed phrase IDs", () => {
-  const data = { ...result, rulesVersion: "rules-v5", cues: [{ ...result.cues[0], id: "security code" }] };
+test.each(["rules-v5", "rules-v6"])("%s requires a bounded analysis summary and reviewed phrase IDs", (rulesVersion) => {
+  const data = { ...result, rulesVersion, cues: [{ ...result.cues[0], id: "security code" }] };
   expect(validAnalysis(data)).toBe(false);
   expect(validAnalysis({ ...data, summary: "A private code could authorize a transaction." })).toBe(true);
   expect(validAnalysis({ ...data, summary: "x".repeat(241) })).toBe(false);

@@ -58,7 +58,7 @@ test("keyboard message check, independent guidance and India reporting", async (
   await expect(page.getByRole("heading", {name:"High concern"})).toBeFocused();
   await expect(page.locator("mark")).toHaveText("otp");
   await expect(page.locator(".step")).toContainText("bank card");
-  await expect(page.locator(".result")).toContainText("rules-v5");
+  await expect(page.locator(".result")).toContainText("rules-v6");
   await fits(page);
   await page.getByText("India reporting options").click();
   await expect(page.locator("#reporting")).toBeFocused();
@@ -191,4 +191,19 @@ test("inert submission, no supplied-link traffic, logs or persistence", async ({
   await page.reload();
   await expect(page.getByLabel("Your message")).toHaveValue("");
   await expect(page.locator(".result")).toHaveCount(0);
+});
+
+test("contextual work offer and original Hindi evidence reach the checker", async ({ page }) => {
+  const editor = page.getByLabel("Your message");
+  const submit = page.getByRole("button", {name: "Analyze message"});
+  await editor.fill("Earn commission for rating posts. Contact us on Telegram.");
+  await submit.click();
+  await expect(page.locator("#band")).toHaveText("High concern");
+  await expect(page.locator(".step")).toContainText("careers");
+  await fits(page);
+  await editor.fill("कृपया अपना ओटीपी अभी बताइए।");
+  await submit.click();
+  await expect(page.locator("mark", {hasText:"ओटीपी"})).toBeVisible();
+  await expect(page.locator(".step")).toContainText("official app");
+  await fits(page);
 });

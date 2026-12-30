@@ -1,5 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
+const localURL = (port: number) => `http://127.0.0.1:${port}`;
+const python = process.platform === "win32"
+  ? ".\\.venv\\Scripts\\python.exe"
+  : ".venv/bin/python";
+
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
@@ -8,23 +13,22 @@ export default defineConfig({
   preserveOutput: "never",
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:8134",
     trace: "off",
     screenshot: "off",
     video: "off",
     serviceWorkers: "block",
   },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1366, height: 900 } } },
-    { name: "mobile", use: { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true } },
+    { name: "desktop", use: { baseURL: localURL(8134), viewport: { width: 1366, height: 900 } } },
+    { name: "mobile", use: { baseURL: localURL(8135), viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true } },
   ],
-  webServer: {
+  // Give each project a fresh production rate limiter. Both use the same
+  // application and snapshot, without changing the per-client request limit.
+  webServer: [8134, 8135].map(port => ({
     cwd: "..",
-    command: process.platform === "win32"
-      ? ".\\.venv\\Scripts\\python.exe -m uvicorn scamshield.api.main:app --host 127.0.0.1 --port 8134 --no-access-log"
-      : ".venv/bin/python -m uvicorn scamshield.api.main:app --host 127.0.0.1 --port 8134 --no-access-log",
-    url: "http://127.0.0.1:8134/",
+    command: `${python} -m uvicorn scamshield.api.main:app --host 127.0.0.1 --port ${port} --no-access-log`,
+    url: localURL(port) + "/",
     reuseExistingServer: false,
     timeout: 25000,
-  },
+  })),
 });

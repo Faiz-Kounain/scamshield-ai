@@ -108,7 +108,7 @@ export function App() {
       </main>
       <footer>
         <div className="wrap">
-          <div><strong>ScamShield AI</strong><p>Educational prototype for practising message checks with fictional examples.</p><small>rules-v5 candidate</small></div>
+          <div><strong>ScamShield AI</strong><p>Educational prototype for practising message checks with fictional examples.</p><small>rules-v6 candidate</small></div>
           <div><strong>Product</strong><a href="/">Message checker</a><a href="/analytics">Synthetic dashboard</a></div>
           <div><strong>Learn</strong><a href={home + "#library"}>Scam awareness</a><a href={home + "#technology"}>Methodology</a><a href={home + "#faq"}>Common questions</a></div>
           <div><strong>Get help</strong><a href={home + "#safety"}>Safety checklist</a><a href={home + "#reporting"}>Reporting routes</a></div>

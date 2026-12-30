@@ -167,7 +167,7 @@ function Architecture() {
     <Lane name="Message check · transient" nodes={[
       ["message", "React → FastAPI", "Submit one message for validation"],
       ["lock", "Privacy masking", "Mask identifiers, then normalise case and spacing"],
-      ["scan", "Rules-v5", "Classify risk in context and generate evidence from matched cues"],
+      ["scan", "Rules-v6", "Classify risk in context and generate evidence from matched cues"],
       ["shield", "Result in React", "Show the band, evidence, uncertainty and independent verification guidance"],
     ]} />
     <figcaption><Icon name="lock" />Live checks never enter the synthetic pipeline.</figcaption>
@@ -244,7 +244,7 @@ export function Guide() {
         </details>
         <details>
           <summary>How reliable is the prototype?</summary>
-          <p>The previous rules-v4 version flagged 12 of 20 synthetic scams as High concern, below the required 18. The rules-v5 candidate still needs independent acceptance. Real-world accuracy is unknown.</p>
+          <p>The previous rules-v4 version flagged 12 of 20 synthetic scams as High concern, below the required 18. The rules-v6 candidate still needs independent acceptance. Real-world accuracy is unknown.</p>
         </details>
         <details>
           <summary>Which languages can I try?</summary>

@@ -1,10 +1,11 @@
-"""Deterministic English rules over masked clauses, shared by HTTP and Silver."""
+"""Deterministic contextual rules over masked clauses, shared by HTTP and Silver."""
 
 import re
 from collections.abc import Iterator
 from typing import NamedTuple, Protocol
 
 from .conditions import financial_condition, incidental_cost
+from .context import relate
 from .contracts import (
     AnalysisRequest,
     AnalysisResult,
@@ -13,6 +14,7 @@ from .contracts import (
     analyze_request,
 )
 from .cues import RULES_VERSION, TEMPLATES, CueId, evidence_pattern
+from .signals import scope
 
 
 # Ordered groups also define the single primary tactic for analytics.
@@ -20,6 +22,7 @@ class Decision(NamedTuple):
     band: RiskBand
     tactic: Tactic
     cue_ids: tuple[CueId, ...]
+    excerpts: tuple[str, ...] = ()
 
 
 _QUOTES = re.compile(r"""“[^”]*”|"[^"]*"|(?<!\w)'[^']*'(?!\w)|‘[^’]*’""")
@@ -647,7 +650,8 @@ def _contextual_risk(clause: str, previous: str, cite: _Cite) -> bool:
     return cite(Tactic.OTHER, context, CueId.KYC, CueId.ACCOUNT_LINK, CueId.BANKING)
 
 
-def classify(masked_text: str) -> Decision:
+def _direct(masked_text: str, original: str) -> Decision:
+    source = " ".join(original.lower().split())
     text = " ".join(masked_text.lower().replace("’", "'").split())
     # Treat destinations and markup as opaque. They cannot supply evidence.
     text = re.sub(r"https?://\S+|www\.\S+", "[url]", text)
@@ -659,8 +663,10 @@ def classify(masked_text: str) -> Decision:
 
     def cite(tactic: Tactic, clause: str, *choices: CueId) -> bool:
         for key in choices:
-            if evidence_pattern(key).search(clause) and evidence_pattern(key).search(
-                text
+            if (
+                evidence_pattern(key).search(source)
+                and evidence_pattern(key).search(clause)
+                and evidence_pattern(key).search(text)
             ):
                 if key not in groups[tactic]:
                     groups[tactic].append(key)
@@ -683,7 +689,10 @@ def classify(masked_text: str) -> Decision:
         contextual_high |= _contextual_risk(clause, previous, cite)
         _access_risk(clause, context, cite)
         condition = financial_condition(clause, previous, following)
-        if condition and all(evidence_pattern(key).search(text) for key in condition):
+        if condition and all(
+            evidence_pattern(key).search(text) and evidence_pattern(key).search(source)
+            for key in condition
+        ):
             for key in condition:
                 cite(Tactic.PAYMENT, text, key)
             high_payment = True
@@ -764,9 +773,39 @@ def classify(masked_text: str) -> Decision:
     return Decision(band, tactic, tuple(ids))
 
 
+def classify(masked_text: str) -> Decision:
+    active, frames = scope(masked_text)
+    direct = _direct(active, masked_text)
+    if direct.band == RiskBand.HIGH:
+        return direct
+    linked = relate(frames, masked_text)
+    if linked and (
+        linked.band == RiskBand.HIGH
+        or direct.band == RiskBand.UNKNOWN
+        or (
+            direct.tactic == Tactic.PRESSURE
+            and CueId.LINK not in direct.cue_ids
+            and CueId.CLICK not in direct.cue_ids
+        )
+        or linked.tactic == Tactic.DISCLOSURE
+    ):
+        return Decision(
+            linked.band,
+            linked.tactic,
+            tuple(hit.key for hit in linked.evidence),
+            tuple(hit.phrase for hit in linked.evidence),
+        )
+    return direct
+
+
 def analyze(request: AnalysisRequest) -> AnalysisResult:
-    def match(masked: str) -> tuple[RiskBand, tuple[CueId, ...]]:
+    def match(masked: str) -> tuple[RiskBand, tuple[CueId, ...], tuple[str, ...]]:
         decision = classify(masked)
-        return decision.band, decision.cue_ids
+        return (
+            decision.band,
+            decision.cue_ids,
+            decision.excerpts
+            or tuple(TEMPLATES[key].phrase for key in decision.cue_ids),
+        )
 
     return analyze_request(request, match, rules_version=RULES_VERSION)
